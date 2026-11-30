@@ -1,0 +1,30 @@
+name: container
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: compose config
+        env:
+          RETAILOPS_POSTGRES_PASSWORD: ci-only
+        run: |
+          docker compose -f infrastructure/compose.yaml --profile core config
+          docker compose -f infrastructure/compose.yaml --profile tracking config
+          docker compose -f infrastructure/compose.yaml --profile artifacts config
+          docker compose -f infrastructure/compose.yaml --profile orchestration config
+          docker compose -f infrastructure/compose.yaml --profile training config
+          docker compose -f infrastructure/compose.yaml --profile monitoring config
+      - name: build application images
+        run: |
+          docker build -f infrastructure/docker/api.Dockerfile -t retailops-api:ci .
+          docker build -f infrastructure/docker/web.Dockerfile -t retailops-web:ci apps/web
+          docker build -f infrastructure/mlflow/Dockerfile -t retailops-mlflow:ci .

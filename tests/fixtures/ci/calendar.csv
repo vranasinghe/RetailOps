@@ -1,0 +1,4 @@
+d,date,wm_yr_wk,weekday,month,year,event_name_1,event_type_1,snap_CA,snap_TX,snap_WI
+d_1,2011-01-29,11101,Saturday,1,2011,,,0,0,0
+d_2,2011-01-30,11101,Sunday,1,2011,,,0,0,0
+d_3,2011-01-31,11101,Monday,1,2011,,,0,0,0

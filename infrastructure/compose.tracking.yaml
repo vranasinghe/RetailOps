@@ -1,0 +1,49 @@
+# Prepared tracking profile. Phase 04 does not start this file.
+# Set RETAILOPS_POSTGRES_PASSWORD in the environment before a manual start.
+# Artifact bytes stay on the named volume. No object-store service is defined.
+
+services:
+  postgres:
+    image: postgres:18.7
+    environment:
+      POSTGRES_USER: retailops
+      POSTGRES_PASSWORD: ${RETAILOPS_POSTGRES_PASSWORD:?set RETAILOPS_POSTGRES_PASSWORD}
+      POSTGRES_DB: retailops
+    volumes:
+      - retailops-pg:/var/lib/postgresql
+      - ./postgres/init-databases.sql:/docker-entrypoint-initdb.d/02-databases.sql:ro
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  mlflow:
+    build:
+      context: ..
+      dockerfile: infrastructure/mlflow/Dockerfile
+    depends_on:
+      - postgres
+    command:
+      - mlflow
+      - server
+      - --host
+      - 0.0.0.0
+      - --port
+      - "5000"
+      - --workers
+      - "1"
+      - --backend-store-uri
+      - postgresql+psycopg://retailops:${RETAILOPS_POSTGRES_PASSWORD}@postgres:5432/mlflow
+      - --default-artifact-root
+      - /mlflow/artifacts
+      - --artifacts-destination
+      - /mlflow/artifacts
+      - --serve-artifacts
+      - --allowed-hosts
+      - localhost,127.0.0.1
+    volumes:
+      - mlflow-artifacts:/mlflow/artifacts
+    ports:
+      - "127.0.0.1:5000:5000"
+
+volumes:
+  retailops-pg:
+  mlflow-artifacts:

@@ -1,0 +1,8 @@
+# Names only. The Compose file reads RETAILOPS_POSTGRES_PASSWORD from the environment.
+tracking_uri: http://127.0.0.1:5000
+backend_store_uri_env: RETAILOPS_MLFLOW_BACKEND_STORE_URI
+artifact_root: /mlflow/artifacts
+experiment_name: retailops-demand
+postgres_image: postgres:18.7
+postgres_database: mlflow
+application_database: retailops

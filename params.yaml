@@ -1,0 +1,6 @@
+ingest:
+  profile: smoke
+  holdout_days: 28
+  quarantine_series_fraction: 0.05
+  extreme_sales: 1000
+  zero_fraction_warning: 0.9

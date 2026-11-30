@@ -1,0 +1,15 @@
+.git
+.venv
+**/__pycache__
+**/*.pyc
+apps/web/node_modules
+apps/web/.next
+apps/web/test-results
+apps/web/playwright-report
+data
+docs
+.impeccable
+*.md
+!README.md
+!pyproject.toml
+!uv.lock

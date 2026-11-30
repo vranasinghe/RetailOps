@@ -1,0 +1,23 @@
+# Prepared Prefect server for PostgreSQL. This file was not started in Phase 05.
+# The executed server was `prefect server start` with its own SQLite database.
+services:
+  postgres:
+    image: postgres:18.7
+    environment:
+      POSTGRES_USER: retailops
+      POSTGRES_PASSWORD: ${RETAILOPS_POSTGRES_PASSWORD:?set RETAILOPS_POSTGRES_PASSWORD}
+      POSTGRES_DB: retailops
+    volumes:
+      - retailops-postgres:/var/lib/postgresql
+      - ./postgres/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
+  prefect:
+    image: prefecthq/prefect:3.9.5-python3.12
+    command: prefect server start --host 0.0.0.0
+    environment:
+      PREFECT_API_DATABASE_CONNECTION_URL: postgresql+asyncpg://retailops:${RETAILOPS_POSTGRES_PASSWORD}@postgres:5432/prefect
+    ports:
+      - "127.0.0.1:4200:4200"
+    depends_on:
+      - postgres
+volumes:
+  retailops-postgres:

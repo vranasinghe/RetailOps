@@ -1,0 +1,36 @@
+schema: '2.0'
+stages:
+  ingest_smoke:
+    cmd: uv run python -m ml.ingestion.cli stage-smoke --data-root data --params
+      params.yaml
+    deps:
+    - path: ml/ingestion
+      hash: md5
+      md5: 78a51f14edfc441a97c742ad63eb1164.dir
+      size: 100652
+      nfiles: 22
+    - path: ml/training_gate.py
+      hash: md5
+      md5: a9ecc76e8da32fa0e2b0717a80696f14
+      size: 1945
+    - path: params.yaml
+      hash: md5
+      md5: 839dd69e43bf6814ad0764dc4e684af5
+      size: 136
+    params:
+      params.yaml:
+        ingest.extreme_sales: 1000
+        ingest.holdout_days: 28
+        ingest.profile: smoke
+        ingest.quarantine_series_fraction: 0.05
+        ingest.zero_fraction_warning: 0.9
+    outs:
+    - path: data/catalog/datasets.sqlite
+      hash: md5
+      md5: 1093dcf9c4c08d66dad720b527a8547d
+      size: 16384
+    - path: data/processed
+      hash: md5
+      md5: f78d346655ee9fa885b007f1155fc395.dir
+      size: 21582
+      nfiles: 2

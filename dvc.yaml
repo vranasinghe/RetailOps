@@ -1,0 +1,18 @@
+# Deterministic preprocessing. The stage reads no M5 files.
+# Outputs under data/ are gitignored. DVC cache is local and is not a Git commit.
+stages:
+  ingest_smoke:
+    cmd: uv run python -m ml.ingestion.cli stage-smoke --data-root data --params params.yaml
+    deps:
+      - ml/ingestion
+      - ml/training_gate.py
+      - params.yaml
+    params:
+      - ingest.profile
+      - ingest.holdout_days
+      - ingest.quarantine_series_fraction
+      - ingest.extreme_sales
+      - ingest.zero_fraction_warning
+    outs:
+      - data/catalog/datasets.sqlite
+      - data/processed

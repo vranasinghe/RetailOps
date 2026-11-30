@@ -1,0 +1,67 @@
+[project]
+name = "retailops-ai"
+version = "0.1.0"
+description = "RetailOps AI foundation API"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "alembic>=1.20,<1.21",
+    "argon2-cffi>=23.1,<26",
+    "fastapi>=0.150,<0.151",
+    "numpy>=2.2,<3",
+    "pandas>=2.2,<4",
+    "pandera>=0.36,<0.37",
+    "psycopg[binary]>=3.3.9,<4",
+    "pyarrow>=18,<27",
+    "pydantic>=2.14.4,<3",
+    "pydantic-settings>=2.7,<3",
+    "pyyaml>=6,<7",
+    "scikit-learn>=1.6,<2",
+    "sqlalchemy>=2.1,<2.2",
+    "lightgbm>=4.6,<5",
+    "mlflow>=3.18.0,<3.19",
+    "prefect==3.9.5",
+    "xgboost>=3.4,<4",
+    "uvicorn>=0.34,<1",
+    "evidently>=0.7.23,<0.8",
+    "prometheus-client>=0.21,<0.25",
+    "psutil>=6,<8",
+]
+
+[dependency-groups]
+dev = [
+    "dvc>=3.67,<4",
+    "httpx2>=2",
+    "locust>=2.47.0",
+    "matplotlib>=3.10,<4",
+    "mypy==2.4.1",
+    "pytest>=8,<10",
+    "ruff==0.17.6",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["apps/api", "."]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["apps/api", "ml", "pipelines", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = ["apps/api", "."]
+explicit_package_bases = true
+strict = true
+files = ["apps/api/app", "ml", "pipelines", "tests"]
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = ["pandas", "pandas.*", "yaml", "pandera", "pandera.*", "matplotlib", "matplotlib.*", "lightgbm", "lightgbm.*", "xgboost", "xgboost.*", "mlflow", "mlflow.*", "prefect", "prefect.*", "evidently", "evidently.*", "prometheus_client", "prometheus_client.*", "psutil", "psutil.*", "locust", "locust.*"]
+ignore_missing_imports = true

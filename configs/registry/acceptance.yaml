@@ -1,0 +1,12 @@
+registered_model_name: retailops-demand
+feature_pipeline_version: phase03.1
+allowed_dataset_outcomes:
+  - PASS
+  - PASS_WITH_WARNINGS
+min_wape_improvement: 0.01
+critical_categories:
+  - FOODS
+  - HOBBIES
+  - HOUSEHOLD
+max_category_wape_regression: 0.05
+max_latency_p95_ms: 5000

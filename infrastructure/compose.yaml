@@ -1,0 +1,246 @@
+# Local stack. No cloud account is used.
+# Postgres, MLflow, MinIO, Prefect, and Prometheus publish no host ports.
+# Web, API, and Grafana bind to 127.0.0.1 only.
+#
+#   $env:RETAILOPS_POSTGRES_PASSWORD = "<local password>"
+#   $env:RETAILOPS_GRAFANA_ADMIN_PASSWORD = "<local password>"
+#   $env:RETAILOPS_MINIO_ROOT_USER = "retailops"
+#   $env:RETAILOPS_MINIO_ROOT_PASSWORD = "<local password>"
+#   docker compose -f infrastructure/compose.yaml --profile core up --build
+
+name: retailops
+
+networks:
+  retailops:
+    name: retailops
+
+volumes:
+  postgres-data:
+  mlflow-artifacts:
+  minio-data:
+  prefect-data:
+  prometheus-data:
+  grafana-data:
+
+services:
+  postgres:
+    image: postgres:18.7
+    profiles: ["core", "tracking", "orchestration"]
+    environment:
+      POSTGRES_USER: retailops
+      POSTGRES_PASSWORD: ${RETAILOPS_POSTGRES_PASSWORD:?set RETAILOPS_POSTGRES_PASSWORD}
+      POSTGRES_DB: retailops
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./postgres/init-databases.sql:/docker-entrypoint-initdb.d/02-databases.sql:ro
+    networks: [retailops]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U retailops -d retailops"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
+    cpus: "0.50"
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: ..
+      dockerfile: infrastructure/docker/api.Dockerfile
+    image: retailops-api:local
+    profiles: ["core"]
+    environment:
+      PYTHONPATH: /opt/retailops/apps/api:/opt/retailops
+      RETAILOPS_APP_DATABASE_URL: postgresql+psycopg://retailops:${RETAILOPS_POSTGRES_PASSWORD}@postgres:5432/retailops
+    command: ["uv", "run", "alembic", "-c", "alembic.ini", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [retailops]
+    restart: "no"
+    mem_limit: 768m
+    cpus: "0.50"
+
+  api:
+    image: retailops-api:local
+    profiles: ["core"]
+    environment:
+      RETAILOPS_ENVIRONMENT: local
+      RETAILOPS_APP_DATABASE_URL: postgresql+psycopg://retailops:${RETAILOPS_POSTGRES_PASSWORD}@postgres:5432/retailops
+      RETAILOPS_DATABASE_URL: postgresql://retailops:${RETAILOPS_POSTGRES_PASSWORD}@postgres:5432/retailops
+      RETAILOPS_MLFLOW_TRACKING_URI: ${RETAILOPS_MLFLOW_TRACKING_URI:-}
+      RETAILOPS_PREFECT_API_URL: ${RETAILOPS_PREFECT_API_URL:-}
+      RETAILOPS_ADMIN_USERNAME: ${RETAILOPS_ADMIN_USERNAME:-}
+      RETAILOPS_ADMIN_PASSWORD: ${RETAILOPS_ADMIN_PASSWORD:-}
+      RETAILOPS_DEMO_MODE: ${RETAILOPS_DEMO_MODE:-false}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+    networks: [retailops]
+    mem_limit: 1g
+    cpus: "1.0"
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ../apps/web
+      dockerfile: ../../infrastructure/docker/web.Dockerfile
+      args:
+        RETAILOPS_API_ORIGIN: http://api:8000
+    image: retailops-web:local
+    profiles: ["core"]
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks: [retailops]
+    mem_limit: 512m
+    cpus: "0.50"
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    profiles: ["artifacts"]
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${RETAILOPS_MINIO_ROOT_USER:-}
+      MINIO_ROOT_PASSWORD: ${RETAILOPS_MINIO_ROOT_PASSWORD:-}
+    volumes:
+      - minio-data:/data
+    networks: [retailops]
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
+    cpus: "0.50"
+    restart: unless-stopped
+
+  minio-init:
+    image: minio/mc:RELEASE.2025-09-07T16-13-09Z
+    profiles: ["artifacts"]
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      RETAILOPS_MINIO_ROOT_USER: ${RETAILOPS_MINIO_ROOT_USER:-}
+      RETAILOPS_MINIO_ROOT_PASSWORD: ${RETAILOPS_MINIO_ROOT_PASSWORD:-}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - mc alias set local http://minio:9000 "$$RETAILOPS_MINIO_ROOT_USER" "$$RETAILOPS_MINIO_ROOT_PASSWORD" && mc mb --ignore-existing local/retailops-artifacts
+    networks: [retailops]
+    restart: "no"
+
+  mlflow:
+    build:
+      context: ..
+      dockerfile: infrastructure/mlflow/Dockerfile
+    image: retailops-mlflow:local
+    profiles: ["tracking"]
+    command:
+      - mlflow
+      - server
+      - --host
+      - 0.0.0.0
+      - --port
+      - "5000"
+      - --workers
+      - "1"
+      - --backend-store-uri
+      - postgresql+psycopg://retailops:${RETAILOPS_POSTGRES_PASSWORD}@postgres:5432/mlflow
+      - --default-artifact-root
+      - /mlflow/artifacts
+      - --serve-artifacts
+    volumes:
+      - mlflow-artifacts:/mlflow/artifacts
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [retailops]
+    mem_limit: 1g
+    cpus: "0.50"
+    restart: unless-stopped
+
+  prefect:
+    image: prefecthq/prefect:3.9.5-python3.12
+    profiles: ["orchestration"]
+    command: ["prefect", "server", "start", "--host", "0.0.0.0"]
+    environment:
+      PREFECT_API_DATABASE_CONNECTION_URL: postgresql+asyncpg://retailops:${RETAILOPS_POSTGRES_PASSWORD}@postgres:5432/prefect
+    volumes:
+      - prefect-data:/root/.prefect
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [retailops]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4200/api/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+      start_period: 30s
+    mem_limit: 768m
+    cpus: "0.50"
+    restart: unless-stopped
+
+  training-worker:
+    image: retailops-api:local
+    profiles: ["training"]
+    environment:
+      PREFECT_API_URL: http://prefect:4200/api
+    command: ["uv", "run", "prefect", "worker", "start", "--pool", "retailops", "--type", "process"]
+    depends_on:
+      prefect:
+        condition: service_healthy
+    networks: [retailops]
+    mem_limit: 1536m
+    cpus: "1.0"
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.4.1
+    profiles: ["monitoring"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.listen-address=0.0.0.0:9090
+    volumes:
+      - ./prometheus/prometheus.compose.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    networks: [retailops]
+    mem_limit: 256m
+    cpus: "0.25"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    profiles: ["monitoring"]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ -z "$$GF_SECURITY_ADMIN_PASSWORD" ]; then
+          echo "Set RETAILOPS_GRAFANA_ADMIN_PASSWORD before the monitoring profile." >&2
+          exit 1
+        fi
+        exec /run.sh
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${RETAILOPS_GRAFANA_ADMIN_PASSWORD:-}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:13000:3000"
+    networks: [retailops]
+    mem_limit: 256m
+    cpus: "0.25"
+    restart: unless-stopped

@@ -1,0 +1,17 @@
+{
+  "charts": [
+    "daily_unit_sales.png",
+    "zero_and_missing_price.png"
+  ],
+  "date_max": "2011-05-28",
+  "date_min": "2011-01-29",
+  "holdout_start": "2011-05-01",
+  "locked_holdout_row_count": 420,
+  "missing_price_count": 7,
+  "row_count": 1800,
+  "series_count": 15,
+  "source_label": "Synthetic Profile A fixture. Not M5 or Walmart observations.",
+  "training_row_count": 1380,
+  "unit_sales_sum": 6763,
+  "zero_sales_count": 293
+}

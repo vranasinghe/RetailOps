@@ -1,0 +1,12 @@
+# Monitoring and retraining policy. Windows are calendar days.
+# A 28-day current window and the previous 28 days contain the same weekday counts.
+reference_days: 28
+current_days: 28
+align_weekdays: true
+drift_share: 0.5
+drift_threshold: 0.1
+numeric_method: wasserstein
+wape_threshold: 0.8
+consecutive_windows: 2
+cooldown_hours: 24
+min_new_rows: 15

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+  <title id="title">RetailOps AI</title>
+  <desc id="desc">Graphic mark for the local forecasting project. This is not a screenshot of the application.</desc>
+  <rect width="1200" height="630" fill="#0B1F33"/>
+  <rect x="72" y="72" width="1056" height="486" fill="none" stroke="#E2E8F0" stroke-width="2"/>
+  <path d="M120 430 L280 250 L400 340 L560 160 L720 300 L880 210 L1040 390" fill="none" stroke="#F8FAFC" stroke-width="6"/>
+  <circle cx="560" cy="160" r="8" fill="#F8FAFC"/>
+  <text x="120" y="500" fill="#F8FAFC" font-family="Georgia, serif" font-size="64">RetailOps AI</text>
+  <text x="120" y="540" fill="#94A3B8" font-family="Georgia, serif" font-size="24">Local demand forecasting and MLOps</text>
+</svg>

@@ -1,0 +1,123 @@
+export type Role = "administrator" | "ml_engineer" | "business_analyst" | "viewer";
+
+export type SessionUser = {
+  username: string;
+  role: Role | string;
+};
+
+export type Page<T> = {
+  items: T[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
+export type DatasetRow = {
+  dataset_version: string;
+  outcome: string;
+  source: string;
+  profile: string;
+  training_allowed: boolean;
+  license_note: string;
+};
+
+export type ExperimentItem = {
+  name: string;
+  experiment_id: string;
+};
+
+export type ExperimentRun = {
+  run_id: string;
+  status: string;
+};
+
+export type ModelVersion = {
+  version: string;
+  aliases: string[];
+  run_id: string;
+};
+
+export type ModelList = {
+  model_name: string;
+  champion_version: string | null;
+  items: ModelVersion[];
+};
+
+export type ForecastPoint = {
+  item_id: string;
+  store_id: string;
+  origin_date: string;
+  target_date: string;
+  horizon: number;
+  prediction: number;
+  model_version: string;
+  dataset_version: string;
+  feature_pipeline_version: string;
+};
+
+export type ForecastJob = {
+  id: string;
+  status: string;
+  dataset_version: string;
+  origin: string;
+  model_name: string;
+  model_version: string;
+  error: string | null;
+  rows: ForecastPoint[];
+};
+
+export type InventoryDecision = {
+  item_id: string;
+  store_id: string;
+  source: string;
+  status: string;
+  order_quantity: number | null;
+  reason: string;
+};
+
+export type PipelineRun = {
+  id?: string;
+  flow_name?: string;
+  status?: string;
+  prefect_flow_run_id?: string | null;
+  failure_reason?: string | null;
+  stage?: string | null;
+  created_at?: string;
+  updated_at?: string;
+  idempotency_key?: string;
+  artifact_ref?: string | null;
+};
+
+export type MonitoringSummary = {
+  status: string;
+  performance: string;
+  detail?: string;
+  scenario?: string | null;
+  synthetic?: boolean | null;
+  data_drift_detected?: boolean | null;
+  prediction_drift_detected?: boolean | null;
+  concept_drift_claimed?: boolean;
+};
+
+export type PerformanceReport = {
+  status: string;
+  detail?: string;
+  metrics?: Record<string, number | null>;
+  wape_by_store?: Record<string, number | null>;
+};
+
+export type AuditEvent = {
+  id: string;
+  actor: string;
+  action: string;
+  target: string;
+  request_id: string;
+  outcome: string;
+  created_at: string;
+};
+
+export type UserRecord = {
+  id: string;
+  username: string;
+  role: string;
+};

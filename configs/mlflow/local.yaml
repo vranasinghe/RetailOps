@@ -1,0 +1,7 @@
+# Local tracking store. The SQLite file and artifact directory are created on first use.
+tracking_uri: sqlite:///data/mlflow/tracking.sqlite
+artifact_root: data/mlflow/artifacts
+experiment_name: retailops-demand
+host: 127.0.0.1
+port: 5001
+approvals_path: data/registry/approvals.sqlite
