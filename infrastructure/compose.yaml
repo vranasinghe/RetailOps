@@ -25,7 +25,7 @@ volumes:
 services:
   postgres:
     image: postgres:18.7
-    profiles: ["core", "tracking", "orchestration"]
+    profiles: ["core", "tracking", "orchestration", "training"]
     environment:
       POSTGRES_USER: retailops
       POSTGRES_PASSWORD: ${RETAILOPS_POSTGRES_PASSWORD:?set RETAILOPS_POSTGRES_PASSWORD}
@@ -169,7 +169,7 @@ services:
 
   prefect:
     image: prefecthq/prefect:3.9.5-python3.12
-    profiles: ["orchestration"]
+    profiles: ["orchestration", "training"]
     command: ["prefect", "server", "start", "--host", "0.0.0.0"]
     environment:
       PREFECT_API_DATABASE_CONNECTION_URL: postgresql+asyncpg://retailops:${RETAILOPS_POSTGRES_PASSWORD}@postgres:5432/prefect
@@ -190,6 +190,9 @@ services:
     restart: unless-stopped
 
   training-worker:
+    build:
+      context: ..
+      dockerfile: infrastructure/docker/api.Dockerfile
     image: retailops-api:local
     profiles: ["training"]
     environment:

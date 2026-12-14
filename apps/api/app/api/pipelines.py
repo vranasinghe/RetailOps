@@ -3,13 +3,16 @@
 import os
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pipelines.logs import read_flow_logs
 from pipelines.store import PipelineRun, PipelineStore
 
+from app.api.deps import require_roles
 from app.core.config import Settings
 
-router = APIRouter(prefix="/pipelines")
+READ_ROLES = ("administrator", "ml_engineer", "business_analyst", "viewer")
+
+router = APIRouter(prefix="/pipelines", dependencies=[Depends(require_roles(*READ_ROLES))])
 
 
 def _store(settings: Settings) -> PipelineStore:

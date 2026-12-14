@@ -4,6 +4,10 @@ export function canExport(role: string): boolean {
   return role !== "viewer";
 }
 
+export function canQueueForecast(role: string): boolean {
+  return role !== "viewer";
+}
+
 export function canMutateOperations(role: string): boolean {
   return MUTATE.has(role);
 }

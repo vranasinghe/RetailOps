@@ -21,6 +21,7 @@ from ml.replay.scenarios import SCENARIOS, apply_overlay, start_scenario
 from ml.tracking.gates import evaluate_gates
 from ml.tracking.policy import load_policy as load_acceptance
 from mlflow.tracking import MlflowClient
+from tests.conftest import ChampionStore
 
 from app.core.config import Settings
 from app.db.base import Base
@@ -34,7 +35,6 @@ ROOT = Path(__file__).resolve().parents[1]
 POLICY = ROOT / "configs" / "monitoring" / "policy.yaml"
 ACCEPTANCE = ROOT / "configs" / "registry" / "acceptance.yaml"
 DASHBOARD = ROOT / "infrastructure" / "grafana" / "dashboards" / "retailops.json"
-TRACKING = ROOT / "data" / "mlflow" / "tracking.sqlite"
 
 
 def _history(days: int = 80) -> pd.DataFrame:
@@ -242,7 +242,9 @@ def test_alerts_persist_and_can_be_acknowledged(tmp_path: Path) -> None:
         store.close()
 
 
-def test_sustained_drift_requests_retraining_without_moving_the_champion(tmp_path: Path) -> None:
+def test_sustained_drift_requests_retraining_without_moving_the_champion(
+    tmp_path: Path, champion_store: ChampionStore
+) -> None:
     policy = load_policy(POLICY)
     store = MonitoringStore(tmp_path / "monitor.sqlite")
     try:
@@ -309,9 +311,9 @@ def test_sustained_drift_requests_retraining_without_moving_the_champion(tmp_pat
         assert override["status"] == "requested"
     finally:
         store.close()
-    client = MlflowClient(tracking_uri="sqlite:///" + TRACKING.resolve().as_posix())
+    client = MlflowClient(tracking_uri=champion_store.uri)
     version = client.get_model_version_by_alias("retailops-demand", "champion")
-    assert str(version.version) == "3"
+    assert str(version.version) == champion_store.version
 
 
 def test_rejected_candidate_and_failed_activation_recovery() -> None:

@@ -54,6 +54,10 @@ src = ["apps/api", "ml", "pipelines", "tests"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 
+[tool.ruff.lint.per-file-ignores]
+# The environment must be set before the application modules are imported.
+"apps/web/e2e/serve_api.py" = ["E402"]
+
 [tool.mypy]
 python_version = "3.12"
 mypy_path = ["apps/api", "."]

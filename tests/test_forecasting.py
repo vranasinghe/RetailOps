@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from ml.forecasting.baselines import seasonal_naive_predict
+from ml.forecasting.contract import PREDICTION_COLUMN
 from ml.forecasting.features import (
     CategoryCodes,
     build_at_origin,
@@ -24,6 +25,7 @@ from ml.forecasting.train import (
 )
 from ml.ingestion.pipeline import IngestRequest, ingest
 from ml.ingestion.synthetic import SYNTHETIC_LICENSE, SYNTHETIC_SOURCE, write_synthetic_fixture
+from ml.serving.forecast import generate_forecast
 from ml.training_gate import load_training_frame
 
 
@@ -135,6 +137,38 @@ def test_training_and_serving_feature_rows_match() -> None:
         served.loc[:, columns].reset_index(drop=True),
         trained.loc[:, columns].reset_index(drop=True),
     )
+
+
+class _CapturingModel:
+    """Record the frame the serving path hands to the model."""
+
+    def __init__(self) -> None:
+        self.frame: pd.DataFrame | None = None
+
+    def predict(self, frame: pd.DataFrame) -> pd.DataFrame:
+        self.frame = frame
+        return pd.DataFrame({PREDICTION_COLUMN: [0.0] * len(frame)})
+
+
+def test_serving_reads_the_target_date_calendar_like_training() -> None:
+    panel = _panel()
+    origin = pd.Timestamp("2011-03-20")
+    target = origin + pd.Timedelta(days=7)
+    on_target = pd.to_datetime(panel["date"]) == target
+    panel.loc[on_target, "event_name_1"] = "KnownHoliday"
+    panel.loc[on_target, "snap"] = 1.0
+    codes = CategoryCodes.fit(panel)
+    trained = build_at_origin(panel, origin, [7], codes, sales_for_targets=panel)
+    model = _CapturingModel()
+    generate_forecast(panel, origin.date().isoformat(), [7], model)
+    assert model.frame is not None
+    columns = numeric_feature_columns()
+    pd.testing.assert_frame_equal(
+        model.frame.loc[:, columns].reset_index(drop=True),
+        trained.loc[:, columns].astype("float64").reset_index(drop=True),
+    )
+    assert (model.frame["target_is_event"] == 1.0).all()
+    assert (model.frame["target_snap"] == 1.0).all()
 
 
 def test_seasonal_naive_ignores_sales_after_the_origin() -> None:

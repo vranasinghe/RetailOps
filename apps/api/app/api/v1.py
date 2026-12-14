@@ -37,6 +37,7 @@ router = APIRouter(prefix="/api/v1")
 
 READ_ROLES = ("administrator", "ml_engineer", "business_analyst", "viewer")
 EXPORT_ROLES = ("administrator", "ml_engineer", "business_analyst")
+FORECAST_ROLES = EXPORT_ROLES
 PIPELINE_ROLES = ("administrator", "ml_engineer")
 RELEASE_ROLES = ("administrator",)
 ADMIN_ROLES = ("administrator",)
@@ -293,7 +294,7 @@ def create_forecast(
     body: ForecastBody,
     request: Request,
     db: Db,
-    user: Annotated[UserRow, Depends(require_roles(*READ_ROLES))],
+    user: Annotated[UserRow, Depends(require_roles(*FORECAST_ROLES))],
 ) -> dict[str, str]:
     if any(horizon < 1 or horizon > 28 for horizon in body.horizons):
         raise HTTPException(
@@ -373,7 +374,9 @@ def export_forecast(
 ) -> Response:
     del user
     rows = db.scalars(select(ForecastRow).where(ForecastRow.job_id == job_id)).all()
-    lines = ["item_id,store_id,origin_date,horizon,prediction,model_version,dataset_version"]
+    lines = [
+        "item_id,store_id,origin_date,target_date,horizon,prediction,model_version,dataset_version"
+    ]
     for row in rows:
         lines.append(
             ",".join(
@@ -381,6 +384,7 @@ def export_forecast(
                     row.item_id,
                     row.store_id,
                     row.origin_date,
+                    row.target_date,
                     str(row.horizon),
                     str(row.prediction),
                     row.model_version,
@@ -434,15 +438,10 @@ def inventory_decision(
             lead_time_days=None,
             safety_stock=None,
             source="missing",
-            forecast_units=None,
+            daily_demand=None,
         )
     else:
-        forecast_units = db.scalar(
-            select(func.sum(ForecastRow.prediction)).where(
-                ForecastRow.item_id == item_id,
-                ForecastRow.store_id == store_id,
-            )
-        )
+        daily_demand = _latest_daily_demand(db, item_id, store_id)
         decision = decide(
             item_id=item_id,
             store_id=store_id,
@@ -450,7 +449,7 @@ def inventory_decision(
             lead_time_days=row.lead_time_days,
             safety_stock=row.safety_stock,
             source=row.source,
-            forecast_units=None if forecast_units is None else float(forecast_units),
+            daily_demand=daily_demand,
         )
     return {
         "item_id": decision.item_id,
@@ -460,6 +459,34 @@ def inventory_decision(
         "order_quantity": decision.order_quantity,
         "reason": decision.reason,
     }
+
+
+def _latest_daily_demand(db: Db, item_id: str, store_id: str) -> float | None:
+    """Mean one-day prediction from the newest completed job that scored this series.
+
+    Older jobs are not added in, and failed jobs are ignored.
+    """
+    latest_job = db.scalar(
+        select(ForecastJobRow.id)
+        .join(ForecastRow, ForecastRow.job_id == ForecastJobRow.id)
+        .where(
+            ForecastJobRow.status == "completed",
+            ForecastRow.item_id == item_id,
+            ForecastRow.store_id == store_id,
+        )
+        .order_by(ForecastJobRow.created_at.desc())
+        .limit(1)
+    )
+    if latest_job is None:
+        return None
+    mean = db.scalar(
+        select(func.avg(ForecastRow.prediction)).where(
+            ForecastRow.job_id == latest_job,
+            ForecastRow.item_id == item_id,
+            ForecastRow.store_id == store_id,
+        )
+    )
+    return None if mean is None else float(mean)
 
 
 @router.get("/monitoring/summary")

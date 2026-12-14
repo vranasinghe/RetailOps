@@ -35,8 +35,16 @@ jobs:
           node-version: "24.16.0"
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Python environment for the browser-test API
+        run: uv sync --frozen
+        working-directory: .
       - run: npm ci
       - run: npx eslint src --max-warnings 0
+      - name: Generate Next.js route types
+        run: npx next typegen
       - run: npx tsc --noEmit --pretty false
       - run: npm test
       - run: npm run build

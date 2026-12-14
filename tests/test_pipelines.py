@@ -37,13 +37,15 @@ from prefect.logging.configuration import setup_logging
 from prefect.logging.handlers import APILogWorker
 from prefect.settings import PREFECT_API_URL
 from prefect.testing.utilities import prefect_test_harness
+from tests.conftest import ChampionStore
 
 from app.core.config import Settings
+from app.db.base import Base
 from app.main import create_app
+from app.services.identity import create_user
 
 ROOT = Path(__file__).resolve().parents[1]
 POLICY = ROOT / "configs" / "registry" / "acceptance.yaml"
-TRACKING = ROOT / "data" / "mlflow" / "tracking.sqlite"
 
 
 @pytest.fixture(scope="module")
@@ -314,10 +316,10 @@ def test_second_retraining_start_returns_the_active_run(
 
 
 def test_forecast_monitoring_and_deployment_fail_without_moving_champion(
-    tmp_path: Path, prefect_server: object
+    tmp_path: Path, prefect_server: object, champion_store: ChampionStore
 ) -> None:
     store = PipelineStore(tmp_path / "runs.sqlite")
-    uri = "sqlite:///" + TRACKING.resolve().as_posix()
+    uri = champion_store.uri
     previous = mlflow.get_tracking_uri()
     mlflow.set_tracking_uri(uri)
     try:
@@ -353,7 +355,7 @@ def test_forecast_monitoring_and_deployment_fail_without_moving_champion(
         assert forecast.status == "completed", forecast.failure_reason
         assert forecast.result_json is not None
         forecast_body = json.loads(forecast.result_json)
-        assert forecast_body["model_version"] == "3"
+        assert forecast_body["model_version"] == champion_store.version
         assert forecast_body["origin"] == "2011-04-23"
         assert int(forecast_body["row_count"]) > 0
         assert monitored.status == "completed", monitored.failure_reason
@@ -371,7 +373,7 @@ def test_forecast_monitoring_and_deployment_fail_without_moving_champion(
         after = MlflowClient(tracking_uri=uri).get_model_version_by_alias(
             "retailops-demand", "champion"
         )
-        assert str(before.version) == str(after.version) == "3"
+        assert str(before.version) == str(after.version) == champion_store.version
         loaded = load_checked("retailops-demand", "champion")
         assert loaded is not None
         deployment_source = (ROOT / "pipelines" / "flows" / "deployment.py").read_text(
@@ -400,14 +402,24 @@ def test_api_lists_runs_and_fetches_logs(tmp_path: Path, prefect_server: object)
         )
         assert validated.status == "completed", validated.failure_reason
         APILogWorker.instance().drain()
-        client = TestClient(
-            create_app(
-                Settings(
-                    pipeline_db=str(database),
-                    prefect_api_url=str(PREFECT_API_URL.value()),
-                )
+        application = create_app(
+            Settings(
+                app_database_url="sqlite:///" + (tmp_path / "app.sqlite").as_posix(),
+                pipeline_db=str(database),
+                prefect_api_url=str(PREFECT_API_URL.value()),
             )
         )
+        Base.metadata.create_all(application.state.engine)
+        accounts = application.state.sessions()
+        try:
+            create_user(accounts, "vic", "viewer-pass-ok", "viewer")
+        finally:
+            accounts.close()
+        client = TestClient(application)
+        signed_in = client.post(
+            "/api/v1/auth/login", json={"username": "vic", "password": "viewer-pass-ok"}
+        )
+        assert signed_in.status_code == 200, signed_in.text
         listed = client.get("/pipelines/runs")
         assert listed.status_code == 200
         ids = [row["id"] for row in listed.json()["runs"]]
@@ -432,7 +444,7 @@ def test_api_lists_runs_and_fetches_logs(tmp_path: Path, prefect_server: object)
 
 
 def test_killed_worker_is_reconciled_and_champion_still_loads(
-    tmp_path: Path, prefect_server: object
+    tmp_path: Path, prefect_server: object, champion_store: ChampionStore
 ) -> None:
     del prefect_server
     database = tmp_path / "runs.sqlite"
@@ -492,7 +504,7 @@ def test_killed_worker_is_reconciled_and_champion_still_loads(
         assert changed[0].status == "failed"
         assert changed[0].failure_reason is not None
         assert "exited before the flow finished" in changed[0].failure_reason
-        uri = "sqlite:///" + TRACKING.resolve().as_posix()
+        uri = champion_store.uri
         previous = mlflow.get_tracking_uri()
         mlflow.set_tracking_uri(uri)
         try:
@@ -503,6 +515,6 @@ def test_killed_worker_is_reconciled_and_champion_still_loads(
         finally:
             mlflow.set_tracking_uri(previous)
         assert loaded is not None
-        assert str(version_after.version) == "3"
+        assert str(version_after.version) == champion_store.version
     finally:
         store.close()

@@ -23,10 +23,13 @@ def decide(
     lead_time_days: int | None,
     safety_stock: float | None,
     source: str,
-    forecast_units: float | None,
+    daily_demand: float | None,
 ) -> InventoryDecision:
-    """Cover forecast demand over the lead time plus safety stock, when every input exists."""
-    if on_hand is None or lead_time_days is None or safety_stock is None or forecast_units is None:
+    """Cover daily demand over the lead time plus safety stock, when every input exists.
+
+    Each forecast row predicts one day's units, so `daily_demand` is a per-day rate.
+    """
+    if on_hand is None or lead_time_days is None or safety_stock is None or daily_demand is None:
         return InventoryDecision(
             item_id=item_id,
             store_id=store_id,
@@ -35,7 +38,7 @@ def decide(
             order_quantity=None,
             reason="on-hand, lead time, safety stock, and a forecast are required",
         )
-    cover = forecast_units * (lead_time_days / 7.0) + safety_stock
+    cover = daily_demand * lead_time_days + safety_stock
     quantity = max(0.0, cover - on_hand)
     return InventoryDecision(
         item_id=item_id,
