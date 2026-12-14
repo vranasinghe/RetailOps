@@ -18,6 +18,7 @@ from ml.tracking.registry import load_checked
 from ml.training_gate import load_training_frame
 from mlflow.tracking import MlflowClient
 from sqlalchemy import create_engine, inspect
+from tests.conftest import ChampionStore
 
 from alembic import command
 from app.core.config import Settings
@@ -32,7 +33,6 @@ from app.services.inventory import decide
 from app.services.registry import ActivationError, ModelVersion
 
 ROOT = Path(__file__).resolve().parents[1]
-TRACKING = ROOT / "data" / "mlflow" / "tracking.sqlite"
 
 
 class EchoModel:
@@ -445,7 +445,9 @@ def test_migrations_upgrade_an_empty_database_and_an_existing_revision(tmp_path:
     assert "ix_forecast_rows_job" in finished_names
 
 
-def test_real_champion_scores_one_origin_without_moving_the_alias(tmp_path: Path) -> None:
+def test_real_champion_scores_one_origin_without_moving_the_alias(
+    tmp_path: Path, champion_store: ChampionStore
+) -> None:
     fixture = write_synthetic_fixture(tmp_path / "raw")
     report = ingest(
         IngestRequest(
@@ -458,7 +460,7 @@ def test_real_champion_scores_one_origin_without_moving_the_alias(tmp_path: Path
             license_note=SYNTHETIC_LICENSE,
         )
     )
-    uri = "sqlite:///" + TRACKING.resolve().as_posix()
+    uri = champion_store.uri
     previous = mlflow.get_tracking_uri()
     mlflow.set_tracking_uri(uri)
     try:
@@ -473,7 +475,7 @@ def test_real_champion_scores_one_origin_without_moving_the_alias(tmp_path: Path
         )
     finally:
         mlflow.set_tracking_uri(previous)
-    assert str(before.version) == str(after.version) == "3"
+    assert str(before.version) == str(after.version) == champion_store.version
     assert rows[0]["origin_date"] == "2011-04-23"
     assert isinstance(rows[0]["prediction"], float)
 
