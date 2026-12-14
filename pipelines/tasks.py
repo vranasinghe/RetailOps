@@ -281,7 +281,7 @@ def retrain_candidate(
         before = alias_version(model_name, CHAMPION)
         published = publish_training(
             history=history,
-            config=config,
+            config=prepared["config"],
             validation=prepared["full"],
             holdout=metrics["holdout"],
             selected_model=selected,

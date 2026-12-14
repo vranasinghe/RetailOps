@@ -149,7 +149,9 @@ def publish_training(
             validation_wape=validation["models"][family].get("wape"),
             category_wapes=_category_wapes(validation["models"][family]),
         )
-        serialization, schema_ok, latency = smoke_check(recorded["model_uri"], _sample())
+        serialization, schema_ok, latency = smoke_check(
+            recorded["model_uri"], smoke_sample(history)
+        )
         report = submit_candidate(
             policy=policy,
             store=store,
@@ -184,7 +186,14 @@ def publish_training(
     return {"models": logged, "dataset_checksum": checksum, "git": git_state}
 
 
-def _sample() -> pd.DataFrame:
-    row = {column: 0.0 for column in numeric_feature_columns()}
+def smoke_sample(history: pd.DataFrame) -> pd.DataFrame:
+    """One row for a series in the training history, so history-based families are exercised."""
+    row: dict[str, Any] = {column: 0.0 for column in numeric_feature_columns()}
     row["lag_1"] = 1.0
+    first = history.iloc[0]
+    origin = pd.Timestamp(pd.to_datetime(history["date"]).max())
+    row["item_id"] = str(first["item_id"])
+    row["store_id"] = str(first["store_id"])
+    row["origin_date"] = origin
+    row["target_date"] = origin + pd.Timedelta(days=7)
     return pd.DataFrame([row])

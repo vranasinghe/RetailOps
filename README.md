@@ -118,7 +118,7 @@ uv run python -m ml.ingestion.cli stage-smoke --data-root data --params params.y
 uv run python -m ml.forecasting.cli --data-root data --config configs/models/phase03.yaml --output models/phase03 --figures docs/eda/phase03
 ```
 
-`configs/models/phase03.yaml` points at dataset version `b3e3c82959344c99`. If `stage-smoke` creates a different version id, point the config at that id before training.
+Add `--tune --n-trials 20` to the training command to run the Optuna study first. See [docs/FORECASTING_GUIDE.md](docs/FORECASTING_GUIDE.md). `configs/models/phase03.yaml` points at dataset version `b3e3c82959344c99`. If `stage-smoke` creates a different version id, point the config at that id before training.
 
 Tracking defaults to `data/mlflow/tracking.sqlite`. Do not run `publish` against a tracking database whose champion alias you need to keep. A fresh database can be published with an approver name you choose:
 

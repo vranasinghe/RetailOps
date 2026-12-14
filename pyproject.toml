@@ -26,6 +26,7 @@ dependencies = [
     "evidently>=0.7.23,<0.8",
     "prometheus-client>=0.21,<0.25",
     "psutil>=6,<8",
+    "optuna>=4.5",
 ]
 
 [dependency-groups]
