@@ -12,6 +12,7 @@ import yaml
 
 from ml.forecasting.holdout import load_locked_holdout
 from ml.forecasting.train import finish_selected, validate_candidates
+from ml.forecasting.tuning import with_tuning_overrides
 from ml.ingestion.catalog import DatasetCatalog
 from ml.training_gate import load_training_frame
 
@@ -43,8 +44,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", type=Path, default=Path("configs/models/phase03.yaml"))
     parser.add_argument("--output", type=Path, default=Path("models/phase03"))
     parser.add_argument("--figures", type=Path, default=Path("docs/eda/phase03"))
+    parser.add_argument(
+        "--tune",
+        action="store_true",
+        help="Run the Optuna study in the config's tuning block before selection.",
+    )
+    parser.add_argument("--n-trials", type=int, default=None, help="Trial budget per family.")
     args = parser.parse_args(argv)
-    config = load_config(args.config)
+    config = with_tuning_overrides(
+        load_config(args.config), enable=args.tune, n_trials=args.n_trials
+    )
     report = resolve_report(args.data_root, config.get("dataset_version"))
     history = load_training_frame(args.data_root, report)
     dataset = {
@@ -56,7 +65,7 @@ def main(argv: list[str] | None = None) -> int:
         "training_row_count": report.training_row_count,
         "locked_row_count": report.locked_row_count,
         "file_checksums": report.file_checksums,
-        "m5_mvp": report.source == "m5" and report.profile == "mvp",
+        "m5_mvp": report.source.startswith("m5") and report.profile == "mvp",
     }
     prepared = validate_candidates(history, config=config, dataset=dataset, figure_dir=args.figures)
     holdout = load_locked_holdout(args.data_root, report)
@@ -77,6 +86,17 @@ def main(argv: list[str] | None = None) -> int:
                 "profile": payload["dataset"]["profile"],
                 "m5_mvp": payload["dataset"]["m5_mvp"],
                 "selected_model": payload["selected_model"],
+                "tuning": None
+                if payload.get("tuning") is None
+                else {
+                    family: {
+                        "best_wape": record["best_wape"],
+                        "best_params": record["best_params"],
+                        "n_complete": record["n_complete"],
+                        "n_pruned": record["n_pruned"],
+                    }
+                    for family, record in payload["tuning"]["families"].items()
+                },
                 "validation_wape": {
                     name: payload["validation"]["models"][name]["wape"]
                     for name in payload["validation"]["models"]

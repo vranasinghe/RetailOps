@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     app_database_url: str | None = None
     pipeline_db: str = "data/pipelines/runs.sqlite"
     prefect_api_url: str | None = None
+    # "record" stores pipeline requests only. "local" starts `pipelines.cli` as a
+    # child process of the API for the flows the API allows.
+    pipeline_runner: str = "record"
+    training_config: str = "configs/models/phase03.yaml"
     data_root: str = "data"
     mlflow_tracking_uri: str | None = None
     registered_model: str = "retailops-demand"
@@ -28,6 +32,7 @@ class Settings(BaseSettings):
     admin_username: str | None = None
     admin_password: str | None = None
     monitoring_db: str = ""
+    monitoring_policy: str = "configs/monitoring/policy.yaml"
     demo_mode: bool = False
 
     def resolved_database_url(self) -> str:

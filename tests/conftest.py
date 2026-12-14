@@ -39,10 +39,12 @@ def _history() -> pd.DataFrame:
     )
 
 
-@pytest.fixture(scope="session")
-def champion_store(tmp_path_factory: pytest.TempPathFactory) -> Iterator[ChampionStore]:
-    """Log, gate, and approve one naive model so a real champion alias exists."""
-    root = tmp_path_factory.mktemp("tracking")
+def build_champion_store(root: Path, wape: float = 0.4) -> ChampionStore:
+    """Log, gate, and approve one naive model so a real champion alias exists.
+
+    `wape` is the validation WAPE recorded on the champion. The promotion gate
+    compares a later candidate against it.
+    """
     uri = f"sqlite:///{(root / 'tracking.sqlite').as_posix()}"
     previous = mlflow.get_tracking_uri()
     mlflow.set_tracking_uri(uri)
@@ -52,7 +54,7 @@ def champion_store(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Champio
         logged = log_family_run(
             family="naive",
             params={"n_folds": 2, "horizons": [7], "min_history_days": 28, "seasonal_period": 7},
-            validation={"mae": 1.0, "rmse": 1.2, "wape": 0.4, "rmsse": 0.8, "forecast_bias": 0.1},
+            validation={"mae": 1.0, "rmse": 1.2, "wape": wape, "rmsse": 0.8, "forecast_bias": 0.1},
             holdout=None,
             tags={
                 "dataset_version": "fixture",
@@ -73,8 +75,8 @@ def champion_store(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Champio
             run_id=logged["run_id"],
             artifact_sha256=logged["artifact_sha256"],
             lineage={"model_family": "naive", "dataset_version": "fixture"},
-            validation_wape=0.4,
-            category_wapes={"FOODS": 0.4},
+            validation_wape=wape,
+            category_wapes={"FOODS": wape},
         )
         policy = AcceptancePolicy.from_mapping(
             {
@@ -101,10 +103,10 @@ def champion_store(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Champio
             contract_passed=True,
             serialization_passed=True,
             schema_passed=True,
-            candidate_wape=0.4,
-            baseline_wape=0.8,
+            candidate_wape=wape,
+            baseline_wape=wape + 1.0,
             folds_exclude_holdout=True,
-            category_wapes={"FOODS": 0.4},
+            category_wapes={"FOODS": wape},
             latency_p95_ms=5.0,
             lockfile_matches=True,
             assign_challenger=True,
@@ -114,4 +116,10 @@ def champion_store(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Champio
     finally:
         approvals.close()
         mlflow.set_tracking_uri(previous)
-    yield ChampionStore(uri=uri, version=str(version))
+    return ChampionStore(uri=uri, version=str(version))
+
+
+@pytest.fixture(scope="session")
+def champion_store(tmp_path_factory: pytest.TempPathFactory) -> Iterator[ChampionStore]:
+    """A champion shared by tests that only read it. Do not register versions here."""
+    yield build_champion_store(tmp_path_factory.mktemp("tracking"))

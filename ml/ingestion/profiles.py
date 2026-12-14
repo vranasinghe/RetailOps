@@ -24,6 +24,17 @@ SMOKE_ITEM_LIMIT = 15
 MVP_ITEM_LIMIT = 200
 
 
+def profile_stores(profile: str) -> tuple[str, ...] | None:
+    """Stores a profile reads. None means every store."""
+    if profile == "smoke":
+        return SMOKE_STORES
+    if profile == "mvp":
+        return MVP_STORES
+    if profile == "extended":
+        return EXTENDED_STORES
+    return None
+
+
 def select_sales(wide: pd.DataFrame, profile: str) -> pd.DataFrame:
     """Keep whole series. Never drop individual days to shrink a profile."""
     if profile == "full":

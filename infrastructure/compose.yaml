@@ -73,6 +73,13 @@ services:
       RETAILOPS_ADMIN_USERNAME: ${RETAILOPS_ADMIN_USERNAME:-}
       RETAILOPS_ADMIN_PASSWORD: ${RETAILOPS_ADMIN_PASSWORD:-}
       RETAILOPS_DEMO_MODE: ${RETAILOPS_DEMO_MODE:-false}
+      RETAILOPS_PIPELINE_RUNNER: ${RETAILOPS_PIPELINE_RUNNER:-record}
+      RETAILOPS_MONITORING_DB: ${RETAILOPS_MONITORING_DB:-data/monitoring/reports.sqlite}
+    # The image holds code only. Datasets, the catalog, pipeline runs, and configs
+    # come from the repository folders, so the container forecasts the same data.
+    volumes:
+      - ../data:/opt/retailops/data
+      - ../configs:/opt/retailops/configs:ro
     depends_on:
       migrate:
         condition: service_completed_successfully

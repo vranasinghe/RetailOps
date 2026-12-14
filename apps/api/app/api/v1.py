@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from ml.ingestion.catalog import DatasetCatalog
 from ml.monitoring.performance import score_forecast
 from ml.monitoring.store import MonitoringStore
+from pipelines.store import PipelineRun, PipelineStore
 from sqlalchemy import func, select
 
 from app.api.deps import Db, require_roles
@@ -15,6 +16,7 @@ from app.api.schemas import (
     ForecastBody,
     InventoryBody,
     LoginBody,
+    PerformanceBody,
     PipelineBody,
     RollbackBody,
     UserBody,
@@ -32,6 +34,9 @@ from app.db.tables import (
 from app.services.deployments import DeploymentController
 from app.services.identity import audit, create_user, login, logout, now_text, open_demo_session
 from app.services.inventory import decide
+from app.services.orchestration import PipelineRefused
+from app.services.performance import PerformanceRefused, evaluate_latest
+from app.services.performance import latest_report as latest_performance
 
 router = APIRouter(prefix="/api/v1")
 
@@ -248,13 +253,61 @@ def list_models(
 @router.get("/pipelines/runs")
 def list_pipeline_runs(
     request: Request,
+    db: Db,
     user: Annotated[UserRow, Depends(require_roles(*READ_ROLES))],
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
 ) -> dict[str, object]:
+    """Pipeline requests made through the API, with the run row the flow wrote, if any."""
     del user
-    stored = request.app.state.orchestration.list_runs()
-    return _page(len(stored), limit, offset, stored[offset : offset + limit])
+    total = db.scalar(select(func.count()).select_from(PipelineRequestRow)) or 0
+    rows = db.scalars(
+        select(PipelineRequestRow)
+        .order_by(PipelineRequestRow.created_at.desc(), PipelineRequestRow.id.desc())
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    runs = _pipeline_runs(
+        _settings(request), [(row.flow_name, row.idempotency_key) for row in rows]
+    )
+    items: list[object] = []
+    for row in rows:
+        run = runs.get((row.flow_name, row.idempotency_key))
+        items.append(
+            {
+                "id": row.id,
+                "flow_name": row.flow_name,
+                "idempotency_key": row.idempotency_key,
+                "request_status": row.status,
+                "requested_by": row.requested_by,
+                "created_at": row.created_at,
+                "pipeline_run_id": None if run is None else run.id,
+                "run_status": None if run is None else run.status,
+                "prefect_flow_run_id": None if run is None else run.prefect_flow_run_id,
+                "failure_reason": None if run is None else run.failure_reason,
+            }
+        )
+    return _page(int(total), limit, offset, items)
+
+
+def _pipeline_runs(
+    settings: Settings, keys: list[tuple[str, str]]
+) -> dict[tuple[str, str], PipelineRun]:
+    from pathlib import Path
+
+    path = Path(settings.pipeline_db)
+    if not keys or not path.exists():
+        return {}
+    store = PipelineStore(path)
+    try:
+        found: dict[tuple[str, str], PipelineRun] = {}
+        for key in keys:
+            run = store.get_by_key(*key)
+            if run is not None:
+                found[key] = run
+        return found
+    finally:
+        store.close()
 
 
 @router.post("/pipelines/runs", status_code=202)
@@ -264,9 +317,30 @@ def start_pipeline(
     db: Db,
     user: Annotated[UserRow, Depends(require_roles(*PIPELINE_ROLES))],
 ) -> dict[str, str]:
-    accepted = request.app.state.orchestration.accept(
-        body.flow_name, body.idempotency_key, body.parameters
-    )
+    """Record a request and, with the local runner, start the flow once per key."""
+    existing = db.scalars(
+        select(PipelineRequestRow).where(
+            PipelineRequestRow.flow_name == body.flow_name,
+            PipelineRequestRow.idempotency_key == body.idempotency_key,
+        )
+    ).first()
+    if existing is not None:
+        return {"id": existing.id, "status": "duplicate"}
+    try:
+        accepted = request.app.state.orchestration.accept(
+            body.flow_name, body.idempotency_key, body.parameters
+        )
+    except PipelineRefused as exc:
+        audit(
+            db,
+            actor=user.username,
+            action="start_pipeline",
+            target=body.flow_name,
+            request_id=str(request.state.request_id),
+            outcome=f"refused:{exc.code}",
+        )
+        db.commit()
+        raise _error(exc.status, exc.code, exc.detail) from exc
     row = PipelineRequestRow(
         id=uuid4().hex,
         flow_name=body.flow_name,
@@ -283,7 +357,7 @@ def start_pipeline(
         action="start_pipeline",
         target=body.flow_name,
         request_id=str(request.state.request_id),
-        outcome="accepted",
+        outcome=row.status,
     )
     db.commit()
     return {"id": row.id, "status": row.status}
@@ -497,15 +571,17 @@ def monitoring_summary(
     """Latest drift report, or an explicit statement that none has been stored."""
     del user
     latest = _latest_report(request)
+    stored = latest_performance(_settings(request))
+    performance_status = "pending" if stored is None else str(stored.get("status", "pending"))
     if latest is None:
         return {
             "status": "no_report",
-            "performance": "pending",
+            "performance": performance_status,
             "detail": "No monitoring report has been stored.",
         }
     return {
         "status": "available",
-        "performance": latest.get("performance_status", "pending"),
+        "performance": performance_status,
         "scenario": latest.get("scenario"),
         "synthetic": latest.get("synthetic"),
         "data_drift_detected": latest.get("data_drift_detected"),
@@ -540,11 +616,40 @@ def monitoring_drift(
 
 @router.get("/monitoring/performance")
 def monitoring_performance(
+    request: Request,
     user: Annotated[UserRow, Depends(require_roles(*READ_ROLES))],
 ) -> dict[str, object]:
-    """Accuracy stays pending until actual sales for the origin have been released."""
+    """The latest stored score. Pending until a forecast has been scored on released sales."""
     del user
-    return score_forecast(None, None, clock="")
+    stored = latest_performance(_settings(request))
+    if stored is None:
+        return score_forecast(None, None, clock="")
+    return stored
+
+
+@router.post("/monitoring/performance/evaluate")
+def evaluate_monitoring_performance(
+    body: PerformanceBody,
+    request: Request,
+    db: Db,
+    user: Annotated[UserRow, Depends(require_roles(*PIPELINE_ROLES))],
+) -> dict[str, object]:
+    """Score the newest completed forecast, store it, and ask for retraining when degraded."""
+    clock = None if body.clock is None else body.clock.isoformat()
+    try:
+        scored = evaluate_latest(db, _settings(request), clock)
+    except PerformanceRefused as refused:
+        raise _error(refused.status, refused.code, refused.detail) from refused
+    audit(
+        db,
+        actor=user.username,
+        action="evaluate_performance",
+        target=str(scored["report_id"]),
+        request_id=str(request.state.request_id),
+        outcome=str(scored["status"]),
+    )
+    db.commit()
+    return scored
 
 
 @router.get("/monitoring/alerts")
@@ -683,28 +788,125 @@ def rollback_deployment(
     request: Request,
     db: Db,
     user: Annotated[UserRow, Depends(require_roles(*RELEASE_ROLES))],
-) -> dict[str, str]:
-    row = db.get(DeploymentRow, deployment_id)
-    if row is None:
-        raise HTTPException(
-            status_code=404, detail={"code": "not_found", "detail": "deployment not found"}
+) -> dict[str, str | None]:
+    """Restore an earlier version as champion. The rollback is its own deployment row."""
+    original = db.get(DeploymentRow, deployment_id)
+    if original is None:
+        raise _error(404, "not_found", "deployment not found")
+    registry = request.app.state.registry
+    current = registry.champion_version(original.model_name)
+    if current == body.version:
+        raise _error(409, "already_champion", f"version {body.version} is already the champion")
+    row = DeploymentRow(
+        id=uuid4().hex,
+        model_name=original.model_name,
+        version=body.version,
+        previous_champion=current,
+        status="requested",
+        health_detail=None,
+        requested_by=user.username,
+        decided_by=user.username,
+        note=f"rollback of deployment {original.id}",
+        created_at=now_text(),
+        rollback_of=original.id,
+    )
+    controller = DeploymentController(registry, request.app.state.champion_cache)
+    try:
+        controller.rollback(original.model_name, body.version)
+    except Exception as exc:
+        row.status = "failed"
+        row.health_detail = str(exc)
+        db.add(row)
+        audit(
+            db,
+            actor=user.username,
+            action="rollback",
+            target=original.id,
+            request_id=str(request.state.request_id),
+            outcome="failed",
         )
-    controller = DeploymentController(request.app.state.registry, request.app.state.champion_cache)
-    controller.rollback(row.model_name, body.version)
+        db.commit()
+        raise _error(
+            409, "rollback_failed", f"champion unchanged; health check failed: {exc}"
+        ) from exc
     row.status = "rolled_back"
-    row.version = body.version
-    row.decided_by = user.username
-    row.note = "rollback"
+    row.health_detail = "health check passed"
+    if original.status == "active":
+        original.status = "superseded"
+    db.add(row)
     audit(
         db,
         actor=user.username,
         action="rollback",
-        target=row.id,
+        target=original.id,
         request_id=str(request.state.request_id),
         outcome="rolled_back",
     )
     db.commit()
-    return {"id": row.id, "status": row.status, "version": body.version}
+    return {
+        "id": row.id,
+        "status": row.status,
+        "version": row.version,
+        "previous_champion": row.previous_champion,
+        "rollback_of": original.id,
+    }
+
+
+def _deployment(row: DeploymentRow) -> dict[str, str | None]:
+    return {
+        "id": row.id,
+        "model_name": row.model_name,
+        "version": row.version,
+        "previous_champion": row.previous_champion,
+        "status": row.status,
+        "health_detail": row.health_detail,
+        "requested_by": row.requested_by,
+        "decided_by": row.decided_by,
+        "note": row.note,
+        "rollback_of": row.rollback_of,
+        "created_at": row.created_at,
+    }
+
+
+@router.get("/deployments")
+def list_deployments(
+    db: Db,
+    user: Annotated[UserRow, Depends(require_roles(*READ_ROLES))],
+    model_name: str | None = Query(default=None, max_length=128),
+    status: str | None = Query(default=None, max_length=32),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+) -> dict[str, object]:
+    """Deployment history, newest first. Rollbacks are rows of their own."""
+    del user
+    query = select(DeploymentRow)
+    counted = select(func.count()).select_from(DeploymentRow)
+    if model_name is not None:
+        query = query.where(DeploymentRow.model_name == model_name)
+        counted = counted.where(DeploymentRow.model_name == model_name)
+    if status is not None:
+        query = query.where(DeploymentRow.status == status)
+        counted = counted.where(DeploymentRow.status == status)
+    total = db.scalar(counted) or 0
+    rows = db.scalars(
+        query.order_by(DeploymentRow.created_at.desc(), DeploymentRow.id.desc())
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    return _page(int(total), limit, offset, [_deployment(row) for row in rows])
+
+
+@router.get("/deployments/{deployment_id}")
+def get_deployment(
+    deployment_id: str,
+    db: Db,
+    user: Annotated[UserRow, Depends(require_roles(*READ_ROLES))],
+) -> dict[str, str | None]:
+    del user
+    row = db.get(DeploymentRow, deployment_id)
+    if row is None:
+        raise _error(404, "not_found", "deployment not found")
+    return _deployment(row)
 
 
 def _catalog(request: Request) -> DatasetCatalog | None:
