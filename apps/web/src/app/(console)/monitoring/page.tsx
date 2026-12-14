@@ -115,13 +115,29 @@ export default function MonitoringPage() {
             {performance.isError ? <ErrorState error={performance.error} /> : null}
             {performance.data && performance.data.status !== "scored" ? <p>{performance.data.detail}</p> : null}
             {performance.data?.status === "scored" && performance.data.metrics ? (
-              <ul>
-                {Object.entries(performance.data.metrics).map(([name, value]) => (
-                  <li key={name}>
-                    {name}: {value === null ? "not computed" : value}
-                  </li>
-                ))}
-              </ul>
+              <div className="space-y-3">
+                <p>
+                  Model version {performance.data.model_version}, targets{" "}
+                  {performance.data.window?.first_target} to {performance.data.window?.last_target},
+                  clock {performance.data.clock}. {performance.data.scored_rows} rows scored,{" "}
+                  {performance.data.pending_rows} still waiting for actual sales.
+                </p>
+                <p>
+                  {performance.data.performance_degraded
+                    ? `Degraded: WAPE is above the ${performance.data.wape_threshold} threshold.`
+                    : `Within the ${performance.data.wape_threshold} WAPE threshold.`}
+                </p>
+                <ul>
+                  {Object.entries(performance.data.metrics).map(([name, value]) => (
+                    <li key={name}>
+                      {name}: {value === null ? "not computed" : value}
+                    </li>
+                  ))}
+                </ul>
+                <WapeBreakdown title="WAPE by category" values={performance.data.wape_by_category} />
+                <WapeBreakdown title="WAPE by horizon (days)" values={performance.data.wape_by_horizon} />
+                <WapeBreakdown title="WAPE by store" values={performance.data.wape_by_store} />
+              </div>
             ) : null}
           </div>
         </Surface>
@@ -158,5 +174,21 @@ export default function MonitoringPage() {
         </Surface>
       </div>
     </>
+  );
+}
+
+function WapeBreakdown({ title, values }: { title: string; values?: Record<string, number | null> }) {
+  if (!values || Object.keys(values).length === 0) return null;
+  return (
+    <div>
+      <h3 className="font-medium">{title}</h3>
+      <ul>
+        {Object.entries(values).map(([name, value]) => (
+          <li key={name}>
+            {name}: {value === null ? "not computed" : value.toFixed(3)}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

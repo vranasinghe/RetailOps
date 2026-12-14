@@ -13,14 +13,14 @@ import pandas as pd
 
 from ml.ingestion.catalog import DatasetCatalog, IngestionReport
 from ml.ingestion.paths import resolve_inside_root, sha256_file
-from ml.ingestion.profiles import ProfileSelectionError
+from ml.ingestion.profiles import ProfileSelectionError, profile_stores, select_sales
 from ml.ingestion.quality import (
     QUARANTINED,
     TRAINABLE_OUTCOMES,
     QualityAssessment,
     assess_quality,
 )
-from ml.ingestion.transform import transform_sales
+from ml.ingestion.transform import REQUIRED_SALES_COLUMNS, transform_sales
 from ml.ingestion.version import CODE_VERSION
 
 
@@ -46,6 +46,57 @@ class IngestRequest:
     source: str
     license_note: str
     config: IngestConfig = IngestConfig()
+
+
+READ_CHUNK_ROWS = 200_000
+SERIES_KEY = ["store_id", "item_id"]
+
+
+def read_sales(path: Path, profile: str) -> pd.DataFrame:
+    """Read the wide sales file, keeping only the profile's stores.
+
+    The M5 evaluation file holds 30,490 series by 1,941 days, so a profile that
+    names its stores never holds the other stores in memory.
+    """
+    stores = profile_stores(profile)
+    header = pd.read_csv(path, nrows=0)
+    if stores is None or "store_id" not in header.columns:
+        return pd.read_csv(path)
+    parts = [
+        chunk.loc[chunk["store_id"].isin(stores)]
+        for chunk in pd.read_csv(path, chunksize=READ_CHUNK_ROWS)
+    ]
+    if not parts:
+        return header
+    return pd.concat(parts, ignore_index=True)
+
+
+def _series_keys(sales: pd.DataFrame, profile: str) -> set[str] | None:
+    if any(column not in sales.columns for column in REQUIRED_SALES_COLUMNS):
+        return None
+    selected = select_sales(sales, profile)
+    return set(_joined_key(selected))
+
+
+def _joined_key(frame: pd.DataFrame) -> pd.Series:
+    return frame["store_id"].astype(str) + "\x1f" + frame["item_id"].astype(str)
+
+
+def read_prices(path: Path, keys: set[str] | None) -> pd.DataFrame:
+    """Read weekly prices for the selected series only.
+
+    Duplicate price keys are still found, because every row of a selected series is kept.
+    """
+    header = pd.read_csv(path, nrows=0)
+    if keys is None or any(column not in header.columns for column in SERIES_KEY):
+        return pd.read_csv(path)
+    parts = [
+        chunk.loc[_joined_key(chunk).isin(keys)]
+        for chunk in pd.read_csv(path, chunksize=READ_CHUNK_ROWS)
+    ]
+    if not parts:
+        return header
+    return pd.concat(parts, ignore_index=True)
 
 
 def _idempotency_key(profile: str, checksums: dict[str, str], config: IngestConfig) -> str:
@@ -114,9 +165,9 @@ def ingest(request: IngestRequest) -> IngestionReport:
             return existing
 
         try:
-            sales = pd.read_csv(sales_path)
+            sales = read_sales(sales_path, request.profile)
             calendar = pd.read_csv(calendar_path)
-            prices = pd.read_csv(prices_path)
+            prices = read_prices(prices_path, _series_keys(sales, request.profile))
             transformed = transform_sales(sales, calendar, prices, request.profile)
         except ProfileSelectionError:
             raise

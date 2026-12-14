@@ -17,7 +17,8 @@ from ml.ingestion.quality import TRAINABLE_OUTCOMES
 from ml.tracking.approvals import ApprovalStore
 from ml.tracking.gates import evaluate_gates
 from ml.tracking.policy import load_policy
-from ml.tracking.publish import _leakage_passed
+from ml.tracking.publish import _leakage_passed, publish_training
+from ml.tracking.registry import CHAMPION, alias_version
 from ml.training_gate import load_training_frame, require_training_allowed
 from prefect import get_run_logger, task
 
@@ -218,6 +219,111 @@ def train_candidates(
         "artifact_ref": str(Path(output_dir) / str(metrics["artifact"])),
         "validation_wape": validation.get("wape"),
         "register": False,
+    }
+
+
+@task(
+    name="retrain-candidate",
+    retries=0,
+    timeout_seconds=7200,
+)
+def retrain_candidate(
+    data_root: str,
+    report_payload: dict[str, Any],
+    config_path: str,
+    output_dir: str,
+    policy_path: str,
+    tracking_uri: str,
+    artifact_root: str,
+    approvals_path: str,
+) -> dict[str, Any]:
+    """Train, log, and gate a candidate against the current champion.
+
+    A passing candidate becomes the challenger and waits for a person to approve it.
+    The champion alias is read before and after; a move fails the task.
+    """
+    import mlflow
+
+    report = _report_from_payload(report_payload)
+    require_training_allowed(report)
+    if report.parquet_holdout is None or report.holdout_start is None:
+        raise DatasetRejected("trainable dataset has no holdout file")
+    logger = get_run_logger()
+    root = Path(data_root)
+    history = load_training_frame(root, report)
+    config = _load_yaml(Path(config_path))
+    dataset = _report_payload(report)
+    figure_dir = Path(output_dir) / "figures"
+    started = time.perf_counter()
+    prepared = validate_candidates(history, config=config, dataset=dataset, figure_dir=figure_dir)
+    holdout = pd.read_parquet(root / report.parquet_holdout)
+    metrics = finish_selected(
+        history,
+        holdout,
+        prepared,
+        config=config,
+        dataset=dataset,
+        output_dir=Path(output_dir),
+        figure_dir=figure_dir,
+    )
+    duration = time.perf_counter() - started
+    holdout_start = pd.Timestamp(report.holdout_start)
+    folds_ok = all(
+        pd.Timestamp(fold["validation_end"]) < holdout_start for fold in prepared["full"]["folds"]
+    )
+    policy = load_policy(Path(policy_path))
+    model_name = policy.registered_model_name
+    selected = str(metrics["selected_model"])
+    previous_uri = mlflow.get_tracking_uri()
+    store = ApprovalStore(Path(approvals_path))
+    try:
+        mlflow.set_tracking_uri(tracking_uri)
+        before = alias_version(model_name, CHAMPION)
+        published = publish_training(
+            history=history,
+            config=prepared["config"],
+            validation=prepared["full"],
+            holdout=metrics["holdout"],
+            selected_model=selected,
+            dataset=dataset,
+            chart_dir=figure_dir,
+            training_duration_seconds=duration,
+            policy=policy,
+            store=store,
+            tracking_uri=tracking_uri,
+            artifact_root=artifact_root or None,
+            experiment_name=model_name,
+            project_root=Path.cwd(),
+            folds_exclude_holdout=folds_ok,
+        )
+        after = alias_version(model_name, CHAMPION)
+        candidate = published["models"][selected]
+        decision_row = store.latest_for_version(model_name, str(candidate["version"]))
+    finally:
+        store.close()
+        mlflow.set_tracking_uri(previous_uri)
+    if before != after:
+        raise EvaluationRejected(f"champion alias moved from {before} to {after} during retraining")
+    if decision_row is None:
+        raise EvaluationRejected("no decision was recorded for the retrained candidate")
+    checks = decision_row.gate_report.get("checks", [])
+    logger.info(
+        "selected_model=%s candidate_version=%s decision=%s champion=%s",
+        selected,
+        candidate["version"],
+        decision_row.decision,
+        before,
+    )
+    return {
+        "dataset_version": report.dataset_version,
+        "selected_model": selected,
+        "candidate_version": str(candidate["version"]),
+        "run_id": str(candidate["run_id"]),
+        "decision": decision_row.decision,
+        "checks": checks if isinstance(checks, list) else [],
+        "champion_version_before": before,
+        "champion_version_after": after,
+        "metrics_path": str(Path(output_dir) / "metrics.json"),
     }
 
 

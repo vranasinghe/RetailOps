@@ -152,8 +152,11 @@ flowchart LR
 flowchart LR
     drift["Two consecutive drift windows"] --> request["Retrain request"]
     request --> cooldown["24-hour cooldown and one active run"]
-    cooldown --> p08["p08-retraining\nrebuilds features"]
-    p08 --> hold["Does not call approve\nchampion stays"]
+    cooldown --> p08["p08-retraining\ntrains and registers"]
+    p08 --> gates["Gates against\nthe champion"]
+    gates -->|pass| challenger["Challenger alias\npending approval"]
+    gates -->|fail| rejected["Rejected"]
+    challenger --> hold["Does not call approve\nchampion stays"]
 ```
 
 ## 11. Model rollback workflow

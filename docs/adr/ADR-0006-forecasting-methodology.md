@@ -29,7 +29,7 @@ Validation rules:
 
 Metrics are MAE, RMSE, WAPE, RMSSE, and forecast bias, with explicit handling when the denominator is zero. WRMSSE is deferred until the M5 weighting hierarchy is implemented and tested. Intermittent all-zero series stay in the data and are reported separately. Zero sales are not treated as missing.
 
-Baselines required before any booster can be promoted: naive (last observed value, repeated) and seasonal naive (lag 7).
+Baselines required before any booster can be promoted: naive (last observed value, repeated) and seasonal naive (lag 7). Since 2026-12-15, three more baselines are scored next to them: a 28-day moving average, a 4-week same-weekday mean, and TSB for intermittent demand. The acceptance gate still compares against seasonal naive. See [the forecasting guide](../FORECASTING_GUIDE.md).
 
 ## Alternatives considered
 

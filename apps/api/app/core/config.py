@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     admin_username: str | None = None
     admin_password: str | None = None
     monitoring_db: str = ""
+    monitoring_policy: str = "configs/monitoring/policy.yaml"
     demo_mode: bool = False
 
     def resolved_database_url(self) -> str:
