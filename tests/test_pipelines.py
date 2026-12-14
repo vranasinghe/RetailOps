@@ -10,6 +10,7 @@ import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import mlflow
 import pytest
@@ -17,6 +18,7 @@ import yaml
 from fastapi.testclient import TestClient
 from ml.ingestion.catalog import DatasetCatalog
 from ml.ingestion.synthetic import SYNTHETIC_LICENSE, SYNTHETIC_SOURCE, write_synthetic_fixture
+from ml.tracking.approvals import ApprovalStore
 from ml.tracking.registry import load_checked
 from mlflow.tracking import MlflowClient
 from pipelines.flows import (
@@ -37,7 +39,7 @@ from prefect.logging.configuration import setup_logging
 from prefect.logging.handlers import APILogWorker
 from prefect.settings import PREFECT_API_URL
 from prefect.testing.utilities import prefect_test_harness
-from tests.conftest import ChampionStore
+from tests.conftest import ChampionStore, build_champion_store
 
 from app.core.config import Settings
 from app.db.base import Base
@@ -262,6 +264,7 @@ def test_second_retraining_start_returns_the_active_run(
     store = PipelineStore(tmp_path / "runs.sqlite")
     try:
         version = _ingest(tmp_path, store, prefect_server)
+        champion_tracking = build_champion_store(tmp_path / "tracking")
         found: list[PipelineRun] = []
 
         def _first() -> None:
@@ -275,6 +278,7 @@ def test_second_retraining_start_returns_the_active_run(
                     dataset_version=version,
                     request_id="request-a",
                     hold_seconds=2,
+                    **_retrain_inputs(tmp_path, champion_tracking.uri),
                 )
             )
 
@@ -304,6 +308,7 @@ def test_second_retraining_start_returns_the_active_run(
             dataset_version=version,
             request_id="request-b",
             hold_seconds=0,
+            **_retrain_inputs(tmp_path, champion_tracking.uri),
         )
         thread.join(timeout=60)
         assert second.reused is True
@@ -313,6 +318,89 @@ def test_second_retraining_start_returns_the_active_run(
         assert json.loads(found[0].result_json)["deployment"] == "not_invoked"
     finally:
         store.close()
+
+
+def _retrain_inputs(tmp_path: Path, tracking_uri: str) -> dict[str, Any]:
+    config = tmp_path / "retrain.yaml"
+    _tiny_config(config)
+    return {
+        "config_path": str(config),
+        "output_dir": str(tmp_path / "retrained"),
+        "policy_path": str(POLICY),
+        "tracking_uri": tracking_uri,
+        "artifact_root": str(tmp_path / "artifacts"),
+        "approvals_path": str(tmp_path / "approvals.sqlite"),
+    }
+
+
+def test_retraining_trains_and_gates_against_the_champion(
+    tmp_path: Path, prefect_server: object
+) -> None:
+    # A champion this good cannot be beaten, so the retrained candidate is rejected.
+    tracking = build_champion_store(tmp_path / "tracking", wape=0.0)
+    store = PipelineStore(tmp_path / "runs.sqlite")
+    try:
+        version = _ingest(tmp_path, store, prefect_server)
+        inputs = _retrain_inputs(tmp_path, tracking.uri)
+        run = execute(
+            retraining_flow,
+            store,
+            "retrain-gated",
+            data_root=str(tmp_path / "data"),
+            dataset_version=version,
+            request_id="request-gated",
+            **inputs,
+        )
+        assert run.status == "completed", run.failure_reason
+        assert run.result_json is not None
+        body = json.loads(run.result_json)
+    finally:
+        store.close()
+    assert body["selected_model"]
+    assert body["candidate_version"] != tracking.version
+    assert body["decision"] == "rejected"
+    assert body["champion_version_before"] == tracking.version
+    assert body["champion_version_after"] == tracking.version
+    assert body["deployment"] == "not_invoked"
+    failed = [check["name"] for check in body["checks"] if not check["passed"]]
+    assert "improvement" in failed
+    client = MlflowClient(tracking_uri=tracking.uri)
+    champion = client.get_model_version_by_alias("retailops-demand", "champion")
+    assert str(champion.version) == tracking.version
+    candidate = client.get_model_version("retailops-demand", body["candidate_version"])
+    assert candidate.tags["dataset_version"] == version
+    assert candidate.tags["parent_champion_version"] == tracking.version
+    approvals = ApprovalStore(Path(inputs["approvals_path"]))
+    try:
+        row = approvals.latest_for_version("retailops-demand", body["candidate_version"])
+    finally:
+        approvals.close()
+    assert row is not None
+    assert row.decision == "rejected"
+
+
+def test_retraining_without_a_tracking_store_trains_nothing(
+    tmp_path: Path, prefect_server: object
+) -> None:
+    store = PipelineStore(tmp_path / "runs.sqlite")
+    try:
+        version = _ingest(tmp_path, store, prefect_server)
+        inputs = _retrain_inputs(tmp_path, "")
+        run = execute(
+            retraining_flow,
+            store,
+            "retrain-untracked",
+            data_root=str(tmp_path / "data"),
+            dataset_version=version,
+            request_id="request-untracked",
+            **inputs,
+        )
+    finally:
+        store.close()
+    assert run.status == "failed"
+    assert run.failure_reason is not None
+    assert "retraining requires a tracking store" in run.failure_reason
+    assert not (tmp_path / "retrained").exists()
 
 
 def test_forecast_monitoring_and_deployment_fail_without_moving_champion(
