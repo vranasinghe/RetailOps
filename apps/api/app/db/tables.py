@@ -1,6 +1,6 @@
 """Application tables for identity, forecasts, inventory, and deployments."""
 
-from sqlalchemy import ForeignKey, String, Text
+from sqlalchemy import ForeignKey, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -105,10 +105,12 @@ class DeploymentRow(Base):
     decided_by: Mapped[str | None] = mapped_column(String(128), nullable=True)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[str] = mapped_column(String(40))
+    rollback_of: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
 
 class PipelineRequestRow(Base):
     __tablename__ = "pipeline_requests"
+    __table_args__ = (Index("ix_pipeline_requests_flow_key", "flow_name", "idempotency_key"),)
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     flow_name: Mapped[str] = mapped_column(String(64))

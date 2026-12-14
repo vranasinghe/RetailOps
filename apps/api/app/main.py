@@ -21,7 +21,7 @@ from app.db.tables import UserRow
 from app.services.cache import ChampionCache
 from app.services.forecast_jobs import ForecastRunner
 from app.services.identity import VISITOR_USERNAME, create_user
-from app.services.orchestration import RecordingOrchestration
+from app.services.orchestration import LocalProcessOrchestration, RecordingOrchestration
 from app.services.registry import MlflowRegistry, MlflowTracking
 
 logger = logging.getLogger("retailops.api")
@@ -116,11 +116,14 @@ def create_app(
     tracking_uri = resolved.mlflow_tracking_uri or ""
     application.state.registry = registry if registry is not None else MlflowRegistry(tracking_uri)
     application.state.tracking = tracking if tracking is not None else MlflowTracking(tracking_uri)
-    application.state.orchestration = (
-        orchestration
-        if orchestration is not None
-        else RecordingOrchestration(configured=bool(resolved.prefect_api_url))
-    )
+    if orchestration is not None:
+        application.state.orchestration = orchestration
+    elif resolved.pipeline_runner == "local":
+        application.state.orchestration = LocalProcessOrchestration(resolved)
+    else:
+        application.state.orchestration = RecordingOrchestration(
+            configured=bool(resolved.prefect_api_url)
+        )
     url = resolved.resolved_database_url()
     if url:
         engine = make_engine(url)
