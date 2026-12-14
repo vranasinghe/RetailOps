@@ -177,6 +177,12 @@ def main(argv: list[str] | None = None) -> int:
     retrain = sub.add_parser("retrain", parents=[common])
     retrain.add_argument("--request-id", required=True)
     retrain.add_argument("--hold-seconds", type=float, default=0)
+    retrain.add_argument("--config", default="configs/models/phase03.yaml")
+    retrain.add_argument("--output-dir", default="")
+    retrain.add_argument("--policy", default="configs/registry/acceptance.yaml")
+    retrain.add_argument("--tracking-uri", default="")
+    retrain.add_argument("--artifact-root", default="")
+    retrain.add_argument("--approvals", default="")
 
     deploy = sub.add_parser("deploy")
     deploy.add_argument("--model-name", default="retailops-demand")
@@ -288,6 +294,12 @@ def main(argv: list[str] | None = None) -> int:
                 "data_root": args.data_root,
                 "dataset_version": args.dataset_version,
                 "request_id": args.request_id,
+                "config_path": args.config,
+                "output_dir": args.output_dir,
+                "policy_path": args.policy,
+                "tracking_uri": args.tracking_uri,
+                "artifact_root": args.artifact_root,
+                "approvals_path": args.approvals,
                 "hold_seconds": args.hold_seconds,
             },
         )
