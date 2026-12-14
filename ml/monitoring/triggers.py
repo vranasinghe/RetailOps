@@ -8,9 +8,9 @@ from ml.monitoring.policy import MonitoringPolicy
 from ml.monitoring.store import MonitoringStore
 
 
-def _consecutive(store: MonitoringStore, field: str) -> int:
+def _consecutive(store: MonitoringStore, kind: str, field: str) -> int:
     count = 0
-    for report in reversed(store.list_reports("drift")):
+    for report in reversed(store.list_reports(kind)):
         if report.get(field) is True:
             count += 1
         else:
@@ -45,7 +45,7 @@ def consider_retrain(
         request_id = store.save_retrain(reason, "insufficient_data", "not enough new rows")
         return {"id": request_id, "status": "insufficient_data", "changes_champion": "false"}
     if reason == "performance_degradation":
-        hits = _consecutive(store, "performance_degraded")
+        hits = _consecutive(store, "performance", "performance_degraded")
         if hits < policy.consecutive_windows:
             request_id = store.save_retrain(
                 reason,
@@ -54,7 +54,7 @@ def consider_retrain(
             )
             return {"id": request_id, "status": "not_confirmed", "changes_champion": "false"}
     if reason == "sustained_drift":
-        hits = _consecutive(store, "data_drift_detected")
+        hits = _consecutive(store, "drift", "data_drift_detected")
         if hits < policy.consecutive_windows:
             request_id = store.save_retrain(reason, "not_sustained", "drift is not sustained")
             return {"id": request_id, "status": "not_sustained", "changes_champion": "false"}
