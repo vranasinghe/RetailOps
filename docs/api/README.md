@@ -38,7 +38,9 @@ Login is public. Five failed attempts from one client inside 60 seconds return 4
 | GET | `/api/v1/forecasts/{job_id}/export` | Administrator, ML engineer, business analyst |
 | POST | `/api/v1/inventory` | Administrator or ML engineer |
 | GET | `/api/v1/inventory/{item_id}/{store_id}` | Any signed-in role |
-| GET | `/api/v1/monitoring/summary` | Any signed-in role. Status `not_available`. Drift is Milestone 07 |
+| GET | `/api/v1/monitoring/summary` | Any signed-in role. Includes the status of the latest performance score |
+| GET | `/api/v1/monitoring/performance` | Any signed-in role. Latest stored score, or `pending` |
+| POST | `/api/v1/monitoring/performance/evaluate` | Administrator or ML engineer. Body `{"clock": "YYYY-MM-DD"}`, clock optional |
 | POST | `/api/v1/deployments` | Administrator or ML engineer. Status `requested` |
 | POST | `/api/v1/deployments/{id}/activate` | Administrator |
 | POST | `/api/v1/deployments/{id}/rollback` | Administrator |
@@ -46,6 +48,8 @@ Login is public. Five failed attempts from one client inside 60 seconds return 4
 | GET | `/pipelines/runs/{id}/logs` | Any signed-in role. Reads Prefect when the API URL is set |
 
 `POST /api/v1/pipelines/runs` records the request. It does not start a Prefect flow. Status is `recorded` and `prefect_flow_run_id` is null. Flows are still started with `python -m pipelines.cli`.
+
+`POST /api/v1/monitoring/performance/evaluate` scores the newest completed forecast job against actual sales in that job's dataset version. Rows whose target date is after the clock are counted as pending. It returns 409 `not_configured` when `RETAILOPS_MONITORING_DB` is empty, and 404 `no_forecast` when no completed job has rows.
 
 `POST /api/v1/forecasts` starts a background thread. The job row stores the dataset version, origin, horizons, and, once scoring finishes, the champion version and feature-pipeline version. Each prediction row stores the item, store, origin date, target date, horizon, prediction, model version, dataset version, and feature-pipeline version.
 

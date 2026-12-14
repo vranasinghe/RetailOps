@@ -111,7 +111,7 @@ Optional profiles are `tracking`, `artifacts`, `orchestration`, `training`, and 
 
 ## Data, training, and the registry
 
-Ingestion does not download M5.
+Ingestion does not download M5. After you accept the Kaggle rules and download the files into `data/raw/m5/`, `uv run python -m ml.ingestion.cli ingest-m5 --data-root data --m5-dir data/raw/m5 --profile smoke --accepted-rules-on <date>` checks and ingests them. See [docs/DATASET_DOCUMENTATION.md](docs/DATASET_DOCUMENTATION.md).
 
 ```powershell
 uv run python -m ml.ingestion.cli stage-smoke --data-root data --params params.yaml

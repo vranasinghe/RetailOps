@@ -1,5 +1,7 @@
 """Pydantic bodies for the versioned API."""
 
+from datetime import date
+
 from pydantic import BaseModel, Field
 
 
@@ -43,3 +45,9 @@ class DeploymentBody(BaseModel):
 
 class RollbackBody(BaseModel):
     version: str = Field(min_length=1, max_length=32)
+
+
+class PerformanceBody(BaseModel):
+    """`clock` is the last released day to score. Omit it to use the newest released day."""
+
+    clock: date | None = None
