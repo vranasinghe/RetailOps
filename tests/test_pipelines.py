@@ -39,7 +39,9 @@ from prefect.settings import PREFECT_API_URL
 from prefect.testing.utilities import prefect_test_harness
 
 from app.core.config import Settings
+from app.db.base import Base
 from app.main import create_app
+from app.services.identity import create_user
 
 ROOT = Path(__file__).resolve().parents[1]
 POLICY = ROOT / "configs" / "registry" / "acceptance.yaml"
@@ -400,14 +402,24 @@ def test_api_lists_runs_and_fetches_logs(tmp_path: Path, prefect_server: object)
         )
         assert validated.status == "completed", validated.failure_reason
         APILogWorker.instance().drain()
-        client = TestClient(
-            create_app(
-                Settings(
-                    pipeline_db=str(database),
-                    prefect_api_url=str(PREFECT_API_URL.value()),
-                )
+        application = create_app(
+            Settings(
+                app_database_url="sqlite:///" + (tmp_path / "app.sqlite").as_posix(),
+                pipeline_db=str(database),
+                prefect_api_url=str(PREFECT_API_URL.value()),
             )
         )
+        Base.metadata.create_all(application.state.engine)
+        accounts = application.state.sessions()
+        try:
+            create_user(accounts, "vic", "viewer-pass-ok", "viewer")
+        finally:
+            accounts.close()
+        client = TestClient(application)
+        signed_in = client.post(
+            "/api/v1/auth/login", json={"username": "vic", "password": "viewer-pass-ok"}
+        )
+        assert signed_in.status_code == 200, signed_in.text
         listed = client.get("/pipelines/runs")
         assert listed.status_code == 200
         ids = [row["id"] for row in listed.json()["runs"]]

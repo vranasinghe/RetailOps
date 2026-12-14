@@ -157,7 +157,7 @@ npm run test:e2e
 
 `npm run test:e2e` starts a disposable API on port 8010 and the console on port 3010. It uses an empty MLflow URI and does not move the file-backed champion.
 
-The latest recorded counts are in [the Phase 10 report](docs/milestones/PHASE_10_REPORT.md): pytest 86 passed, Vitest 9 passed, and Playwright 2 passed. GitHub Actions files are in `.github/workflows` and have not been executed on GitHub.
+The latest recorded counts are in [the Phase 10 report](docs/milestones/PHASE_10_REPORT.md): pytest 86 passed, Vitest 9 passed, and Playwright 2 passed. The GitHub Actions runs of 2026-11-30 failed on ruff, on `tsc` before route types existed, and on the `training` Compose profile. Those causes were fixed locally on 2026-12-14. The workflows have not run on GitHub since.
 
 ## Documentation
 

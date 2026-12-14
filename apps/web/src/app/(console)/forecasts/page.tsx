@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { FormEvent, useState } from "react";
 
 import { api } from "@/lib/api";
-import { canExport } from "@/lib/access";
+import { canExport, canQueueForecast } from "@/lib/access";
 import type { ForecastJob } from "@/lib/types";
 import { ForecastChart } from "@/components/forecast-chart";
 import { Field, PageTitle, controlClass } from "@/components/page";
@@ -79,6 +79,10 @@ export default function ForecastsPage() {
         {demo.data?.demo_mode ? (
           <p className="text-sm leading-6 text-slate">
             Queueing a forecast is closed in the read-only demonstration. Load an existing job id to view its rows.
+          </p>
+        ) : !canQueueForecast(role) ? (
+          <p className="text-sm leading-6 text-slate">
+            Queueing a forecast requires an analyst, ML engineer, or administrator. Load an existing job id to view its rows.
           </p>
         ) : (
           <form className="grid gap-4 md:grid-cols-3" onSubmit={onCreate}>

@@ -33,7 +33,7 @@ Login is public. Five failed attempts from one client inside 60 seconds return 4
 | GET | `/api/v1/experiments/{name}/runs` | Any signed-in role |
 | GET | `/api/v1/models` | Any signed-in role |
 | GET, POST | `/api/v1/pipelines/runs` | Read: any role. Start: administrator or ML engineer |
-| POST | `/api/v1/forecasts` | Any signed-in role. Returns 202 and a job id |
+| POST | `/api/v1/forecasts` | Administrator, ML engineer, business analyst. Returns 202 and a job id |
 | GET | `/api/v1/forecasts/{job_id}` | Any signed-in role |
 | GET | `/api/v1/forecasts/{job_id}/export` | Administrator, ML engineer, business analyst |
 | POST | `/api/v1/inventory` | Administrator or ML engineer |
@@ -42,8 +42,8 @@ Login is public. Five failed attempts from one client inside 60 seconds return 4
 | POST | `/api/v1/deployments` | Administrator or ML engineer. Status `requested` |
 | POST | `/api/v1/deployments/{id}/activate` | Administrator |
 | POST | `/api/v1/deployments/{id}/rollback` | Administrator |
-| GET | `/pipelines/runs` | Public in this build. Phase 05 run table |
-| GET | `/pipelines/runs/{id}/logs` | Public in this build. Reads Prefect when the API URL is set |
+| GET | `/pipelines/runs` | Any signed-in role. Phase 05 run table |
+| GET | `/pipelines/runs/{id}/logs` | Any signed-in role. Reads Prefect when the API URL is set |
 
 `POST /api/v1/pipelines/runs` records the request. It does not start a Prefect flow. Status is `recorded` and `prefect_flow_run_id` is null. Flows are still started with `python -m pipelines.cli`.
 

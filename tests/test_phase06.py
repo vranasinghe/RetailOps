@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import time
 from pathlib import Path
+from typing import cast
 
 import mlflow
 import pandas as pd
 from alembic.config import Config
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from ml.ingestion.pipeline import IngestConfig, IngestRequest, ingest
 from ml.ingestion.synthetic import SYNTHETIC_LICENSE, SYNTHETIC_SOURCE, write_synthetic_fixture
@@ -21,6 +23,7 @@ from alembic import command
 from app.core.config import Settings
 from app.core.security import hash_password
 from app.db.base import Base
+from app.db.tables import ForecastJobRow, ForecastRow
 from app.main import create_app
 from app.services.cache import ChampionCache
 from app.services.deployments import DeploymentController
@@ -65,7 +68,12 @@ class MemoryRegistry:
 def _app(tmp_path: Path, registry: MemoryRegistry | None = None) -> TestClient:
     url = "sqlite:///" + (tmp_path / "app.sqlite").as_posix()
     application = create_app(
-        Settings(app_database_url=url, data_root=str(tmp_path / "data"), login_limit=5),
+        Settings(
+            app_database_url=url,
+            data_root=str(tmp_path / "data"),
+            pipeline_db=str(tmp_path / "runs.sqlite"),
+            login_limit=5,
+        ),
         registry=registry,
     )
     Base.metadata.create_all(application.state.engine)
@@ -180,7 +188,7 @@ def test_forecast_job_records_champion_version_and_origin(tmp_path: Path) -> Non
         )
     )
     client = _app(tmp_path, MemoryRegistry())
-    token = _login(client, "vic", "viewer-pass-ok")
+    token = _login(client, "bea", "analyst-pass-ok")
     created = client.post(
         "/api/v1/forecasts",
         json={"dataset_version": report.dataset_version, "origin": "2011-04-23", "horizons": [7]},
@@ -210,7 +218,7 @@ def test_inventory_without_on_hand_is_insufficient(tmp_path: Path) -> None:
         lead_time_days=7,
         safety_stock=2,
         source="synthetic",
-        forecast_units=4,
+        daily_demand=4,
     )
     assert missing.status == "insufficient_data"
     assert missing.source == "synthetic"
@@ -234,6 +242,151 @@ def test_inventory_without_on_hand_is_insufficient(tmp_path: Path) -> None:
     assert body["status"] == "insufficient_data"
     assert body["source"] == "synthetic"
     assert body["order_quantity"] is None
+
+
+def _seed_job(
+    client: TestClient,
+    job_id: str,
+    *,
+    created_at: str,
+    status: str,
+    predictions: list[float],
+) -> None:
+    """Store one forecast job with a row per horizon for FOODS_001 at CA_1."""
+    database = cast(FastAPI, client.app).state.sessions()
+    try:
+        database.add(
+            ForecastJobRow(
+                id=job_id,
+                status=status,
+                dataset_version="v",
+                origin="2011-04-01",
+                horizons="7,14,28",
+                model_name="retailops-demand",
+                model_version="3",
+                feature_pipeline_version="x",
+                error=None,
+                created_at=created_at,
+                finished_at=created_at,
+            )
+        )
+        database.flush()
+        for index, (horizon, value) in enumerate(zip((7, 14, 28), predictions, strict=True)):
+            database.add(
+                ForecastRow(
+                    id=f"{job_id}{index}",
+                    job_id=job_id,
+                    item_id="FOODS_001",
+                    store_id="CA_1",
+                    origin_date="2011-04-01",
+                    target_date=f"2011-04-{1 + horizon:02d}",
+                    horizon=horizon,
+                    prediction=value,
+                    model_version="3",
+                    dataset_version="v",
+                    feature_pipeline_version="x",
+                )
+            )
+        database.commit()
+    finally:
+        database.close()
+
+
+def test_reorder_covers_daily_demand_over_the_lead_time() -> None:
+    decision = decide(
+        item_id="FOODS_001",
+        store_id="CA_1",
+        on_hand=20,
+        lead_time_days=7,
+        safety_stock=5,
+        source="recorded",
+        daily_demand=10,
+    )
+    assert decision.status == "ok"
+    assert decision.order_quantity == 55
+
+
+def test_inventory_uses_only_the_latest_completed_forecast(tmp_path: Path) -> None:
+    client = _app(tmp_path)
+    token = _login(client, "mia", "engineer-pass-ok")
+    created = client.post(
+        "/api/v1/inventory",
+        json={
+            "item_id": "FOODS_001",
+            "store_id": "CA_1",
+            "on_hand": 20,
+            "lead_time_days": 7,
+            "safety_stock": 5,
+            "source": "recorded",
+            "as_of": "2011-04-01",
+        },
+        headers={"x-csrf-token": token},
+    )
+    assert created.status_code == 201
+    _seed_job(
+        client, "older", created_at="2026-01-01T00:00:00", status="completed", predictions=[2, 2, 2]
+    )
+    _seed_job(
+        client,
+        "newer",
+        created_at="2026-01-02T00:00:00",
+        status="completed",
+        predictions=[9, 10, 11],
+    )
+    _seed_job(
+        client,
+        "broken",
+        created_at="2026-01-03T00:00:00",
+        status="failed",
+        predictions=[100, 100, 100],
+    )
+    body = client.get("/api/v1/inventory/FOODS_001/CA_1").json()
+    assert body["status"] == "ok"
+    assert body["order_quantity"] == 55
+
+
+def test_inventory_without_a_position_row_is_insufficient(tmp_path: Path) -> None:
+    client = _app(tmp_path)
+    _login(client, "vic", "viewer-pass-ok")
+    response = client.get("/api/v1/inventory/missing-item/missing-store")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "insufficient_data"
+    assert body["source"] == "missing"
+    assert body["order_quantity"] is None
+
+
+def test_pipeline_store_routes_require_a_session(tmp_path: Path) -> None:
+    client = _app(tmp_path)
+    assert client.get("/pipelines/runs").status_code == 401
+    assert client.get("/pipelines/runs/missing/logs").status_code == 401
+    _login(client, "vic", "viewer-pass-ok")
+    assert client.get("/pipelines/runs").status_code == 200
+
+
+def test_viewer_cannot_queue_a_forecast(tmp_path: Path) -> None:
+    client = _app(tmp_path)
+    token = _login(client, "vic", "viewer-pass-ok")
+    denied = client.post(
+        "/api/v1/forecasts",
+        json={"dataset_version": "none", "origin": "2011-04-23", "horizons": [7]},
+        headers={"x-csrf-token": token},
+    )
+    assert denied.status_code == 403
+    assert denied.json()["detail"]["code"] == "forbidden"
+
+
+def test_forecast_export_includes_the_target_date(tmp_path: Path) -> None:
+    client = _app(tmp_path)
+    _seed_job(
+        client, "job", created_at="2026-01-01T00:00:00", status="completed", predictions=[1, 2, 3]
+    )
+    _login(client, "bea", "analyst-pass-ok")
+    exported = client.get("/api/v1/forecasts/job/export")
+    assert exported.status_code == 200
+    lines = exported.text.strip().splitlines()
+    assert "target_date" in lines[0].split(",")
+    assert any("2011-04-08" in line for line in lines[1:])
 
 
 def test_failed_activation_restores_the_previous_champion() -> None:

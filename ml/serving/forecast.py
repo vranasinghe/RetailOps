@@ -16,13 +16,17 @@ def generate_forecast(
     horizons: list[int],
     model: Any,
 ) -> list[dict[str, Any]]:
-    """Score one origin. Sales after that origin are dropped before features are built."""
+    """Score one origin with the same rows training builds.
+
+    `build_at_origin` drops sales after the origin itself. The full frame is passed
+    so target-date calendar fields (events, SNAP) are known in advance, as in training.
+    Category codes are fit on the whole frame, as `refit_selected` does.
+    """
     origin_ts = pd.Timestamp(origin)
-    visible = history.loc[pd.to_datetime(history["date"]) <= origin_ts].copy()
-    if visible.empty:
+    if not (pd.to_datetime(history["date"]) <= origin_ts).any():
         raise ValueError("no observations on or before the origin")
-    codes = CategoryCodes.fit(visible)
-    rows = build_at_origin(visible, origin_ts, horizons, codes)
+    codes = CategoryCodes.fit(history)
+    rows = build_at_origin(history, origin_ts, horizons, codes)
     if rows.empty:
         raise ValueError("feature build produced no rows at the origin")
     missing = [column for column in numeric_feature_columns() if column not in rows.columns]

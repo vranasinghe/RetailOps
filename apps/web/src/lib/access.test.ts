@@ -5,6 +5,7 @@ import {
   canAdminister,
   canExport,
   canMutateOperations,
+  canQueueForecast,
   writesAllowed,
 } from "@/lib/access";
 import { forecastSeries, inventoryLabel, replayLabel } from "@/lib/labels";
@@ -14,6 +15,12 @@ describe("role gates", () => {
   it("keeps export away from viewers", () => {
     expect(canExport("viewer")).toBe(false);
     expect(canExport("business_analyst")).toBe(true);
+  });
+
+  it("keeps forecast jobs away from viewers", () => {
+    expect(canQueueForecast("viewer")).toBe(false);
+    expect(canQueueForecast("business_analyst")).toBe(true);
+    expect(canQueueForecast("administrator")).toBe(true);
   });
 
   it("limits pipeline and inventory writes to operators", () => {

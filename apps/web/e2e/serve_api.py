@@ -28,9 +28,9 @@ os.environ["RETAILOPS_MONITORING_DB"] = ""
 os.environ["RETAILOPS_PIPELINE_DB"] = (e2e / "pipelines.sqlite").as_posix()
 os.environ["RETAILOPS_PREFECT_API_URL"] = ""
 
+import app.db.tables  # noqa: F401
 from app.db.base import Base
 from app.db.session import make_engine
-import app.db.tables  # noqa: F401
 
 engine = make_engine(os.environ["RETAILOPS_APP_DATABASE_URL"])
 Base.metadata.create_all(engine)
