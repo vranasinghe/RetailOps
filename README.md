@@ -49,7 +49,7 @@ Leave the password fields empty unless you are starting Compose. Do not commit `
 ## Run the API and console
 
 ```powershell
-uv run uvicorn app.main:app --app-dir apps/api --host 127.0.0.1 --port 8000
+uv run python -m uvicorn app.main:app --app-dir apps/api --host 127.0.0.1 --port 8000
 ```
 
 - `GET http://127.0.0.1:8000/health/live` returns 200.
@@ -73,7 +73,7 @@ $env:RETAILOPS_APP_DATABASE_URL = "sqlite:///data/app.sqlite"
 uv run alembic -c alembic.ini upgrade head
 $env:RETAILOPS_ADMIN_USERNAME = "operator"
 $env:RETAILOPS_ADMIN_PASSWORD = "<local password>"
-uv run uvicorn app.main:app --app-dir apps/api --host 127.0.0.1 --port 8000
+uv run python -m uvicorn app.main:app --app-dir apps/api --host 127.0.0.1 --port 8000
 ```
 
 ## Read-only demonstration
