@@ -1,0 +1,5 @@
+# Copy to configs/m5.local.yaml only when that private file is absent.
+# Replace this intentionally invalid value with your actual acceptance date.
+m5:
+  profile: smoke  # smoke, small, medium, full
+  accepted_rules_on: "YYYY-MM-DD"
