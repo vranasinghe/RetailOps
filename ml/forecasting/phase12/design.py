@@ -62,7 +62,14 @@ class Fold:
     codes: CategoryCodes
 
 
-def design(panel: pd.DataFrame, origin: pd.Timestamp, horizons: list[int], stride: int = 7) -> Fold:
+def design(
+    panel: pd.DataFrame,
+    origin: pd.Timestamp,
+    horizons: list[int],
+    stride: int = 7,
+    *,
+    inference: bool = False,
+) -> Fold:
     if not horizons or min(horizons) < 1 or len(set(horizons)) != len(horizons) or stride < 1:
         raise ValueError("invalid horizons or stride")
     hist = panel.loc[panel.date <= origin].copy()
@@ -74,7 +81,7 @@ def design(panel: pd.DataFrame, origin: pd.Timestamp, horizons: list[int], strid
         raise ValueError("history must be a balanced daily panel")
     codes = CategoryCodes.fit(hist)
     dates = sorted(hist.date.unique())[27:]
-    origins = list(reversed(dates[::-stride]))
+    origins = [origin] if inference else list(reversed(dates[::-stride]))
     calendar = panel[["state_id", "date", "event_name_1", "snap"]]
     rows = build_direct_rows(
         hist, horizons=horizons, calendar=calendar, codes=codes, origins=origins
@@ -92,6 +99,10 @@ def design(panel: pd.DataFrame, origin: pd.Timestamp, horizons: list[int], strid
     rows.loc[rows.calendar_available == 0, ["known_holiday", "target_is_event"]] = np.nan
     rows["day_of_month"] = rows.target_date.dt.day
     rows["quarter"] = rows.target_date.dt.quarter
+    if inference:
+        # Calendar is known in advance. No target values are required for prediction.
+        test = rows.merge(diagnostics(hist), on=KEY, validate="many_to_one")
+        return Fold(hist, rows.iloc[0:0], test, codes)
     targets = panel[KEY + ["date", "unit_sales"]].rename(
         columns={"date": "target_date", "unit_sales": "actual"}
     )

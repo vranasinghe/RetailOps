@@ -55,7 +55,12 @@ class Ledger:
         self.out = out
         self.meta = meta
         self.records: list[dict[str, Any]] = []
-        self.identity = hashlib.sha256(json.dumps(meta, sort_keys=True).encode()).hexdigest()
+        # Retry an interrupted search or extend its budget without mixing code or datasets.
+        identity = {k: v for k, v in meta.items() if k != "commit"}
+        identity["config"] = {
+            k: v for k, v in meta["config"].items() if k not in ("trials", "timeout_seconds")
+        }
+        self.identity = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
         self.client = mlflow.MlflowClient(
             tracking_uri="sqlite:///" + (root / "tracking.sqlite").as_posix()
         )

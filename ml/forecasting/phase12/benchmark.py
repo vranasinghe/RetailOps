@@ -20,6 +20,7 @@ from ml.forecasting.phase12.fixture import synthetic
 from ml.forecasting.phase12.models import MODELS, choose, predict, route, select
 from ml.forecasting.phase12.scores import breakdown, hierarchy, intervals, point
 from ml.forecasting.phase12.tracking import Ledger, provenance, write
+from ml.ingestion.paths import sha256_file
 from ml.training_gate import load_training_frame
 
 DAYS = list(range(1, 29))
@@ -41,9 +42,11 @@ def evaluate(
     return pd.concat(predictions, ignore_index=True)
 
 
-def run(config: dict[str, Any], real: bool = False) -> Path:
+def run(config: dict[str, Any], real: bool = False, *, tune_only: bool = False) -> Path:
     if real:
         data = Path("data/m5/phase11").resolve()
+        if not (data / "training.json").is_file():
+            raise ValueError("BLOCKED: prepare authorized M5 with ml.ingestion.phase11 first")
         pin = json.loads((data / "training.json").read_text(encoding="utf-8"))
         if not str(pin["expected_source"]).startswith("m5:phase11:"):
             raise ValueError("real benchmark requires Phase 11 M5 provenance")
@@ -53,11 +56,13 @@ def run(config: dict[str, Any], real: bool = False) -> Path:
         root = Path("data/mlflow/phase12").resolve()
         data = root / "fixture"
         report = synthetic(data, config["seed"])
+    stride = config["stride"]
+    if stride < 1 or report.training_row_count * 28 / stride > config["max_training_rows"]:
+        raise ValueError("panel exceeds training row budget or invalid stride")
+    if real and report.provenance.get("source_series") != 30490:
+        raise ValueError("expected complete source provenance")
     history = load_training_frame(data, report)
     history["date"] = pd.to_datetime(history.date)
-    stride = config["stride"]
-    if stride < 1 or len(history) * 28 / stride > config["max_training_rows"]:
-        raise ValueError("panel exceeds training row budget or invalid stride")
     last = history.date.max()
     origins = schedule(last)
     if (
@@ -77,6 +82,8 @@ def run(config: dict[str, Any], real: bool = False) -> Path:
     params["tuned_lightgbm"] = optimize(
         root, ledger, [design(history, o, DAYS, stride) for o in origins[:2]], params["lightgbm"]
     )
+    if tune_only:
+        return out
     selection = pd.concat(
         [
             evaluate(design(history, o, DAYS, stride), "selection", params, ledger)
@@ -148,6 +155,18 @@ def run(config: dict[str, Any], real: bool = False) -> Path:
         },
     )
     write(out / "metrics.json", metrics)
+    write(
+        out / "quantiles_by_horizon.json",
+        {str(h): intervals(cal, g)[1] for h, g in selected.groupby("horizon")},
+    )
+    write(
+        out / "checksums.json",
+        {
+            p.relative_to(out).as_posix(): sha256_file(p)
+            for p in sorted(out.rglob("*"))
+            if p.is_file()
+        },
+    )
     print(json.dumps(metrics["holdout"]))
     return out
 
@@ -156,5 +175,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=Path("configs/models/phase12.yaml"))
     parser.add_argument("--real", action="store_true", help="Require the pinned Phase 11 M5 panel")
+    parser.add_argument(
+        "--tune-only", action="store_true", help="Stop before selection or holdout access"
+    )
     args = parser.parse_args()
-    run(yaml.safe_load(args.config.read_text(encoding="utf-8")), args.real)
+    run(
+        yaml.safe_load(args.config.read_text(encoding="utf-8")), args.real, tune_only=args.tune_only
+    )

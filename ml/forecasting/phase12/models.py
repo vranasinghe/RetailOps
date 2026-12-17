@@ -17,7 +17,9 @@ BASE = ("naive", "moving_average", "seasonal_naive", "weekday_mean", "croston", 
 MODELS = (*BASE, "lightgbm", "xgboost", "tuned_lightgbm")
 
 
-def predict(name: str, fold: Fold, params: dict[str, Any]) -> tuple[pd.DataFrame, Any, float]:
+def predict(
+    name: str, fold: Fold, params: dict[str, Any], *, fitted: Any = None
+) -> tuple[pd.DataFrame, Any, float]:
     start = time.perf_counter()
     train, test, hist = fold.train, fold.test, fold.history
     model = None
@@ -35,7 +37,11 @@ def predict(name: str, fold: Fold, params: dict[str, Any]) -> tuple[pd.DataFrame
         raw = baselines.tsb_predict(test, hist)
     elif name in MODELS:
         fit = fit_xgboost if name == "xgboost" else fit_lightgbm
-        model = fit(train[COLUMNS], train.target.to_numpy(), params)
+        if fitted is None and train.empty:
+            raise ValueError("no fitted model for inference")
+        model = (
+            fitted if fitted is not None else fit(train[COLUMNS], train.target.to_numpy(), params)
+        )
         raw = model.predict(test[COLUMNS].astype(float))
     else:
         raise ValueError(name)

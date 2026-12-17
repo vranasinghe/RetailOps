@@ -44,6 +44,8 @@ def optimize(root: Path, ledger: Ledger, folds: list[Fold], base: dict[str, Any]
         sampler=optuna.samplers.TPESampler(seed=cfg["seed"], n_startup_trials=3),
         pruner=optuna.pruners.MedianPruner(n_startup_trials=2, n_warmup_steps=0),
     )
+    if len(study.trials) > cfg["trials"]:
+        raise ValueError("existing study exceeds requested trial budget")
     deadline = time.monotonic() + cfg["timeout_seconds"]
 
     def objective(trial: optuna.Trial) -> float:
@@ -68,6 +70,16 @@ def optimize(root: Path, ledger: Ledger, folds: list[Fold], base: dict[str, Any]
         return float(np.mean(losses))
 
     remaining = max(0, cfg["trials"] - len(study.trials))
+    if remaining and study.trials:
+        # Restarting a seeded sampler at trial zero would repeat startup suggestions.
+        study = optuna.load_study(
+            study_name=ledger.identity,
+            storage="sqlite:///" + (root / "studies.sqlite").as_posix(),
+            sampler=optuna.samplers.TPESampler(
+                seed=cfg["seed"] + len(study.trials), n_startup_trials=3
+            ),
+            pruner=study.pruner,
+        )
     if remaining:
         study.optimize(
             objective,

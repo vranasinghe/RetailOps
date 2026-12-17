@@ -27,6 +27,8 @@ QUANTILES = [0.1, 0.5, 0.9, 0.95]
 
 
 def point(rows: pd.DataFrame) -> dict[str, Any]:
+    if rows.empty or not np.isfinite(rows[["prediction", "target"]].to_numpy()).all():
+        raise ValueError("metrics require finite observations and forecasts")
     errors = rows.prediction - rows.target
     denominator = rows.target.abs().sum()
     scales = (
@@ -77,6 +79,10 @@ def intervals(cal: pd.DataFrame, test: pd.DataFrame) -> tuple[pd.DataFrame, dict
         test.prediction.to_numpy()[:, None] + offsets.loc[test.horizon, QUANTILES].to_numpy()
     )
     result = test.copy()
+    if "target" not in result:
+        for i, tau in enumerate(QUANTILES):
+            result[f"p{int(tau * 100)}"] = q[:, i]
+        return result, dict(crossing_rows=cross, quantile_clips=clips)
     truth = result.target.to_numpy()
     info: dict[str, Any] = dict(
         crossing_rows=cross,
@@ -106,6 +112,9 @@ def hierarchy(history: pd.DataFrame, test: pd.DataFrame) -> tuple[pd.DataFrame, 
         raise ValueError("incomplete hierarchy")
     if history.date.max() >= test.target_date.min() or history.date.nunique() < 28:
         raise ValueError("history must precede targets")
+    expected = history.date.max() + pd.to_timedelta(test.horizon, unit="D")
+    if not (expected == test.target_date).all():
+        raise ValueError("target dates do not match forecast horizons")
     weights = history[history.date > history.date.max() - pd.Timedelta(days=28)].copy()
     weights["revenue"] = weights.unit_sales * weights.sell_price
     valid = not (weights.sell_price.isna() & weights.unit_sales.gt(0)).any()
@@ -119,7 +128,7 @@ def hierarchy(history: pd.DataFrame, test: pd.DataFrame) -> tuple[pd.DataFrame, 
         sales = weights if keys else weights.assign(network="total")
         wide = hist.groupby(names + ["date"]).unit_sales.sum().unstack().sort_index(axis=1)
         active = wide.where(wide.gt(0).cummax(axis=1))
-        scale = active.diff(axis=1).pow(2).mean(axis=1)
+        scale = active.T.diff().pow(2).mean()
         revenue = sales.groupby(names).revenue.sum()
         weight = revenue / revenue.sum() if revenue.sum() > 0 else revenue * np.nan
         grouped = panel.groupby(names + ["horizon"])[["prediction", "target"]].sum().reset_index()

@@ -67,6 +67,10 @@ def diagnostics(history: pd.DataFrame) -> pd.DataFrame:
 
 def fallback(history: pd.DataFrame, query: dict[str, str], origin: pd.Timestamp) -> dict[str, Any]:
     """Pool daily rates from peers with at least four weeks of observed data."""
+    if history.empty:
+        return dict(
+            status="insufficient_data", confidence="none", support=0, policy=None, prediction=None
+        )
     recent = history.loc[history.date.between(origin - pd.Timedelta(days=55), origin)]
     groups = (
         recent.groupby(KEY + ["cat_id", "dept_id"]).unit_sales.agg(["size", "mean"]).reset_index()
