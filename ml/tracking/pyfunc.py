@@ -18,6 +18,7 @@ from ml.forecasting.baselines import (
     weekday_mean_predict,
 )
 from ml.forecasting.contract import PREDICTION_COLUMN
+from ml.forecasting.phase12.demand import constrain
 
 IDENTITY = ("item_id", "store_id", "origin_date", "target_date")
 
@@ -60,7 +61,9 @@ class DemandForecaster(mlflow.pyfunc.PythonModel):  # type: ignore[misc, name-de
         if missing:
             raise ValueError("missing features: " + ",".join(missing))
         values = self._values(frame)
-        return pd.DataFrame({PREDICTION_COLUMN: np.asarray(values, dtype=float).reshape(-1)})
+        return pd.DataFrame(
+            {PREDICTION_COLUMN: constrain(np.asarray(values, dtype=float).reshape(-1))[0]}
+        )
 
     def _values(self, frame: pd.DataFrame) -> Any:
         if self.model_type == "naive":

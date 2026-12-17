@@ -9,6 +9,8 @@ import numpy as np
 import pandas as pd
 import xgboost as xgb
 
+from ml.forecasting.phase12.demand import constrain
+
 
 def fit_lightgbm(features: pd.DataFrame, target: np.ndarray, params: dict[str, Any]) -> Any:
     model = lgb.LGBMRegressor(**params)
@@ -23,4 +25,4 @@ def fit_xgboost(features: pd.DataFrame, target: np.ndarray, params: dict[str, An
 
 
 def predict_booster(model: Any, features: pd.DataFrame) -> np.ndarray:
-    return np.asarray(model.predict(features.astype(float)), dtype=float)
+    return constrain(model.predict(features.astype(float)))[0]
