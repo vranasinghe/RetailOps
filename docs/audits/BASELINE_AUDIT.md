@@ -16,3 +16,21 @@ Source feat/phase02-data-hardening at 062de40af695bf53470505b5394274ae1b05ab36. 
 ## Phase 11 plan before coding
 
 Keep legacy profiles. Add historical strata and explicit validation in ml/ingestion, a local DVC path from input to report, source pinning, profile and leakage regression tests, and English data docs. Do not copy raw inputs into Git. Verify missing-file refusal first and use synthetic fixtures only for code tests. The seven real gates remain mandatory. See roadmap for resource and acceptance plan.
+
+## Verification supplement after the initial checkpoint
+
+All 295 original tests were collected before adding Phase 11 tests. The uninstrumented and coverage runs both reported 281 passed, 2 failed, 9 errors and 3 skipped. The uninstrumented run took 716.78 s. The measured run took 827.75 s and reported 5,458 statements, 1,216 missed (78%). Coverage excludes subprocess work. Prefect also reported a temporary cleanup error in the sandbox.
+
+The nine Prefect harness errors, launched validation failure and Windows symlink permission failure were rerun with local process and junction access, loopback proxy bypass and Prefect server analytics disabled. Result: 11 passed, 51 warnings in 151.93 s. Evidence across the two environments covers 292 distinct passing tests. No single clean full-suite result is claimed. Two M5 ingestion tests and a real configuration test still require data. The isolated MLflow rollback drill and Optuna trial tests passed. Neither establishes deployed rollback or real M5 tuning.
+
+Reproduction in PowerShell with the project environment active and coverage 7.10.7 available separately. Use a unique temporary coverage file.
+
+```powershell
+python -m pytest -q -ra --tb=short
+$env:COVERAGE_FILE = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
+python -m coverage run --source=ml,pipelines,apps/api/app -m pytest -q -ra --tb=short
+python -m coverage report
+$env:PREFECT_SERVER_ANALYTICS_ENABLED = 'false'
+$env:NO_PROXY = '127.0.0.1,localhost'
+python -m pytest -q -ra --tb=short --disable-warnings tests/test_pipelines.py tests/test_backend_deployments.py::test_a_launched_validation_flow_completes tests/test_m5_sources.py::test_symlink_escape_rejected
+```
