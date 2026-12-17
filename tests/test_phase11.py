@@ -124,3 +124,45 @@ def test_private_outputs() -> None:
             for path, settings in out.items():
                 assert path.startswith("data/m5/phase11/")
                 assert settings == {"cache": False, "push": False, "persist": True}
+
+
+@pytest.mark.parametrize(
+    "mutation, message",
+    [
+        ("zero", "finite and positive"),
+        ("duplicate", "duplicate weekly price"),
+        ("foreign", "unknown price series"),
+        ("snap", "invalid SNAP"),
+        ("week", "invalid retail week"),
+    ],
+)
+def test_rejects_invalid_price_and_calendar_keys(source: Path, mutation: str, message: str) -> None:
+    files = discover_m5_files(source.parent, source)
+    panel = inspect_sales(files, 28)
+    if mutation in {"snap", "week"}:
+        calendar = pd.read_csv(files.calendar)
+        calendar.loc[0, "snap_CA" if mutation == "snap" else "wm_yr_wk"] = -1
+        calendar.to_csv(files.calendar, index=False)
+    else:
+        prices = pd.read_csv(files.prices)
+        if mutation == "zero":
+            prices.loc[0, "sell_price"] = 0
+        elif mutation == "foreign":
+            prices.loc[0, "store_id"] = "WI_2"
+        else:
+            prices = pd.concat([prices, prices.iloc[:1]])
+        prices.to_csv(files.prices, index=False)
+    with pytest.raises(ValueError, match=message):
+        check_prices(files, panel)
+
+
+def test_cli_reports_missing_inputs_as_json(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from ml.ingestion.phase11 import main
+
+    monkeypatch.chdir(tmp_path)
+    assert main() == 1
+    status = json.loads(capsys.readouterr().out)
+    assert status["status"] == "BLOCKED"
+    assert "data/raw/m5" in status["error"]
