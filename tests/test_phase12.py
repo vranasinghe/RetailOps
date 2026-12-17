@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -190,3 +191,88 @@ def test_hierarchy_scale_and_weights() -> None:
     assert hierarchy(hist, test)[1]["wrmsse_style"] is None
     with pytest.raises(ValueError):
         hierarchy(hist, test.iloc[:-1])
+
+
+def test_no_m5_fallback(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from ml.forecasting.phase12.benchmark import run
+
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(ValueError, match="BLOCKED"):
+        run({}, real=True)
+    assert not (tmp_path / "data").exists()
+
+
+def test_checksum_rejects_changes(tmp_path: Path) -> None:
+    from ml.forecasting.phase12.replay import verify
+    from ml.forecasting.phase12.tracking import write
+    from ml.ingestion.paths import sha256_file
+
+    artifact = tmp_path / "decision.json"
+    write(artifact, {"default": "naive"})
+    write(tmp_path / "checksums.json", {"decision.json": sha256_file(artifact)})
+    verify(tmp_path)
+    write(artifact, {"default": "xgboost"})
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        verify(tmp_path)
+
+
+def test_unlabeled_inference(history: pd.DataFrame) -> None:
+    from ml.forecasting.phase12.models import predict
+
+    origin = schedule(history.date.max())[1]
+    panel = history.copy()
+    normal = design(history, origin, [7, 14, 28])
+    panel.loc[panel.date > origin, ["unit_sales", "sell_price"]] = np.nan
+    unlabeled = design(panel, origin, [7, 14, 28], inference=True)
+    assert unlabeled.train.empty and unlabeled.test.target.isna().all()
+    pd.testing.assert_frame_equal(normal.test[COLUMNS], unlabeled.test[COLUMNS])
+    with pytest.raises(ValueError, match="no fitted model"):
+        predict("xgboost", unlabeled, {})
+    with pytest.raises(ValueError, match="finite"):
+        point(unlabeled.test.assign(prediction=1.0))
+
+
+def test_optuna_resume_and_failure_recovery(
+    history: pd.DataFrame, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+
+    import yaml
+    from ml.forecasting.phase12 import experiment
+    from ml.forecasting.phase12.tracking import Ledger
+
+    config = yaml.safe_load(Path("configs/models/phase12.yaml").read_text(encoding="utf-8"))
+    config["trials"] = 2
+    meta = {
+        "config": config,
+        "source": "synthetic",
+        "dataset_version": "test",
+        "commit": "fixture",
+        "schema": "test",
+    }
+    ledger = Ledger(tmp_path, tmp_path, meta)
+    fold = design(history, schedule(history.date.max())[0], [7])
+    from ml.forecasting.phase12.models import predict as real
+
+    count = 0
+
+    def fail_once(*args: Any, **kwargs: Any) -> Any:
+        nonlocal count
+        count += 1
+        if count == 1:
+            raise ValueError("controlled invalid trial")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(experiment, "predict", fail_once)
+    base = {"n_jobs": 1, "verbosity": -1, "bagging_freq": 1}
+    first = experiment.optimize(tmp_path, ledger, [fold], base)
+    assert experiment.optimize(tmp_path, ledger, [fold], base) == first
+    assert count == 2
+    config["trials"] = 3
+    experiment.optimize(tmp_path, ledger, [fold], base)
+    trials = json.loads((tmp_path / "trials.json").read_text(encoding="utf-8"))
+    assert [t["state"] for t in trials] == ["FAIL", "COMPLETE", "COMPLETE"]
+    assert trials[1]["params"] != trials[2]["params"]
+    config["trials"] = 1
+    with pytest.raises(ValueError, match="exceeds"):
+        experiment.optimize(tmp_path, ledger, [fold], base)

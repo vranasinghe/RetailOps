@@ -42,7 +42,7 @@ def synthetic(root: Path, seed: int) -> IngestionReport:
             price = np.round((2 + i * 0.5) * rng.uniform(0.85, 1.1, 60), 2)
             for k, p in enumerate(price):
                 prices.append(dict(item_id=item, store_id=store, wm_yr_wk=11101 + k, sell_price=p))
-            rate = (2 + i % 4 + j) * (1 + 0.35 * (dates.dayofweek >= 5) + holiday + days / 1800)
+            rate = (2 + i % 4 + j) * (1 + 0.35 * (dates.day_of_week >= 5) + holiday + days / 1800)
             units = rng.poisson(rate * (2 + i * 0.5) / price[days // 7])
             if i % 4 == 0:
                 units = (rng.random(len(days)) < 0.16).astype(int) * 2

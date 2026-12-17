@@ -36,8 +36,11 @@ def optimize(root: Path, ledger: Ledger, folds: list[Fold], base: dict[str, Any]
         or cfg["timeout_seconds"] <= 0
     ):
         raise ValueError("invalid search space or trial budget")
+    # Optuna formats URLs as templates, including braces in Windows temporary paths.
+    path = (root / "studies.sqlite").as_posix().replace("{", "{{").replace("}", "}}")
+    storage = "sqlite:///" + path
     study = optuna.create_study(
-        storage="sqlite:///" + (root / "studies.sqlite").as_posix(),
+        storage=storage,
         study_name=ledger.identity,
         load_if_exists=True,
         direction="minimize",
@@ -74,7 +77,7 @@ def optimize(root: Path, ledger: Ledger, folds: list[Fold], base: dict[str, Any]
         # Restarting a seeded sampler at trial zero would repeat startup suggestions.
         study = optuna.load_study(
             study_name=ledger.identity,
-            storage="sqlite:///" + (root / "studies.sqlite").as_posix(),
+            storage=storage,
             sampler=optuna.samplers.TPESampler(
                 seed=cfg["seed"] + len(study.trials), n_startup_trials=3
             ),
