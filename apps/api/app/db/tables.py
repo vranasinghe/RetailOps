@@ -63,8 +63,23 @@ class ForecastJobRow(Base):
     finished_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
 
+class ForecastTask(Base):
+    __tablename__ = "forecast_tasks"
+
+    job_id: Mapped[str] = mapped_column(ForeignKey("forecast_jobs.id"), primary_key=True)
+    fingerprint: Mapped[str | None] = mapped_column(String(64), unique=True)
+    filters: Mapped[str] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(default=0)
+    ready: Mapped[float] = mapped_column(index=True)
+    done: Mapped[int] = mapped_column(default=0)
+    total: Mapped[int] = mapped_column(default=0)
+    failure: Mapped[str | None] = mapped_column(Text)
+    owner: Mapped[str] = mapped_column(String(128))
+
+
 class ForecastRow(Base):
     __tablename__ = "forecast_rows"
+    __table_args__ = (Index("ix_forecast_page", "job_id", "id"),)
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     job_id: Mapped[str] = mapped_column(ForeignKey("forecast_jobs.id"))

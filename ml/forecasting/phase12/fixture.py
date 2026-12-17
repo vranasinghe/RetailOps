@@ -9,7 +9,7 @@ from ml.ingestion.catalog import IngestionReport
 from ml.ingestion.pipeline import IngestRequest, ingest
 
 
-def synthetic(root: Path, seed: int) -> IngestionReport:
+def synthetic(root: Path, seed: int, *, store_groups: int = 1) -> IngestionReport:
     rng = np.random.default_rng(seed)
     raw = root / "raw" / str(seed)
     raw.mkdir(parents=True, exist_ok=True)
@@ -34,7 +34,15 @@ def synthetic(root: Path, seed: int) -> IngestionReport:
     )
     sales = []
     prices = []
-    for j, store in enumerate(["CA_1", "CA_2", "TX_1"]):
+    if not 1 <= store_groups <= 10:
+        raise ValueError("synthetic benchmark supports 1 to 10 store groups")
+    stores = [
+        store
+        for n in range(store_groups)
+        for store in (f"CA_{2 * n + 1}", f"CA_{2 * n + 2}", f"TX_{n + 1}")
+    ]
+    for index, store in enumerate(stores):
+        j = index % 3
         for i in range(8):
             cat = ["FOODS", "HOBBIES"][i // 4]
             dept = f"{cat}_{1 + i % 2}"

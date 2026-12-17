@@ -24,7 +24,7 @@ def _ready_payload(result: CheckResult) -> dict[str, object]:
 
 
 @router.get("/health/live")
-def live() -> dict[str, str]:
+async def live() -> dict[str, str]:
     """Process liveness. Does not check downstream services."""
     return liveness_payload()
 

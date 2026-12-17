@@ -102,6 +102,17 @@ def create_app(
         logger.info("api_start environment=%s", resolved.environment)
         _seed_admin(_app, resolved)
         _seed_visitor(_app, resolved)
+        runner = getattr(_app.state, "forecast_runner", None)
+        if runner and not resolved.demo_mode:
+            if resolved.forecast_warmup:
+                try:
+                    runner.model(runner.version())
+                except Exception:
+                    logger.warning("forecast warmup unavailable")
+            if resolved.forecast_worker == "local" or (
+                resolved.forecast_worker == "auto" and resolved.environment == "local"
+            ):
+                runner.submit("")
         yield
         logger.info("api_stop environment=%s", resolved.environment)
 

@@ -1,14 +1,20 @@
 """Versioned routes. Authorization is enforced in the dependencies, not the UI."""
 
+import csv
+import io
+from collections.abc import Iterator
+from contextlib import nullcontext
 from typing import Annotated
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import StreamingResponse
 from ml.ingestion.catalog import DatasetCatalog
 from ml.monitoring.performance import score_forecast
 from ml.monitoring.store import MonitoringStore
 from pipelines.store import PipelineRun, PipelineStore
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import Db, require_roles
 from app.api.schemas import (
@@ -27,11 +33,13 @@ from app.db.tables import (
     DeploymentRow,
     ForecastJobRow,
     ForecastRow,
+    ForecastTask,
     InventoryRow,
     PipelineRequestRow,
     UserRow,
 )
 from app.services.deployments import DeploymentController
+from app.services.forecast_jobs import CLOSED, specification
 from app.services.identity import audit, create_user, login, logout, now_text, open_demo_session
 from app.services.inventory import decide
 from app.services.orchestration import PipelineRefused
@@ -370,36 +378,155 @@ def create_forecast(
     db: Db,
     user: Annotated[UserRow, Depends(require_roles(*FORECAST_ROLES))],
 ) -> dict[str, str]:
-    if any(horizon < 1 or horizon > 28 for horizon in body.horizons):
-        raise HTTPException(
-            status_code=422,
-            detail={"code": "invalid_horizon", "detail": "horizons must be 1 to 28"},
+    runner = request.app.state.forecast_runner
+    try:
+        version = runner.version()
+    except Exception as exc:
+        raise _error(503, "unavailable", "champion unavailable") from exc
+    try:
+        job, task = specification(body, _settings(request).registered_model, version, user.username)
+    except ValueError as exc:
+        raise _error(422, "invalid_forecast", "invalid date, selector or horizon") from exc
+    # SQLite has one writer. Queue before checkout to avoid starving the
+    # connection pool with competing transactions. PostgreSQL uses the unique key.
+    guard = runner.sqlite_writer if db.get_bind().dialect.name == "sqlite" else nullcontext()
+    with guard:
+        return _enqueue(job, task, db, request, user)
+
+
+def _enqueue(
+    job: ForecastJobRow, task: ForecastTask, db: Db, request: Request, user: UserRow
+) -> dict[str, str]:
+    runner = request.app.state.forecast_runner
+    fingerprint = task.fingerprint
+
+    def existing() -> ForecastJobRow | None:
+        return db.scalar(
+            select(ForecastJobRow).join(ForecastTask).where(ForecastTask.fingerprint == fingerprint)
         )
-    job = ForecastJobRow(
-        id=uuid4().hex,
-        status="queued",
-        dataset_version=body.dataset_version,
-        origin=body.origin,
-        horizons=",".join(str(horizon) for horizon in body.horizons),
-        model_name=_settings(request).registered_model,
-        model_version="",
-        feature_pipeline_version="",
-        error=None,
-        created_at=now_text(),
-        finished_at=None,
+
+    previous = existing()
+    if previous:
+        db.commit()
+        return {"id": previous.id, "status": previous.status}
+    if (
+        db.scalar(select(func.count()).select_from(ForecastTask).where(ForecastTask.ready < CLOSED))
+        or 0
+    ) >= 500:
+        db.rollback()
+        raise _error(429, "queue_full", "forecast queue at capacity")
+    try:
+        db.add(job)
+        db.flush()
+        db.add(task)
+        audit(
+            db,
+            actor=user.username,
+            action="create_forecast",
+            target=job.id,
+            request_id=str(request.state.request_id),
+            outcome="queued",
+        )
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        previous = existing()
+        if previous:
+            return {"id": previous.id, "status": previous.status}
+        raise
+    runner.submit(job.id)
+    return {"id": job.id, "status": "queued"}
+
+
+@router.post("/forecast-series")
+def single_series(
+    body: ForecastBody,
+    request: Request,
+    db: Db,
+    user: Annotated[UserRow, Depends(require_roles(*FORECAST_ROLES))],
+    refresh: bool = False,
+) -> dict[str, object]:
+    try:
+        result: dict[str, object] = request.app.state.forecast_runner.single(body, refresh)
+        return result
+    except ValueError as exc:
+        raise _error(422, "invalid_series", "check dataset, origin and series") from exc
+    except Exception as exc:
+        raise _error(503, "unavailable", "forecast busy or unavailable") from exc
+
+
+@router.get("/products")
+def products(
+    dataset_version: str,
+    request: Request,
+    db: Db,
+    user: Annotated[UserRow, Depends(require_roles(*READ_ROLES))],
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+) -> dict[str, object]:
+    runner = request.app.state.forecast_runner
+    if not runner.lock.acquire(timeout=2):
+        raise _error(503, "busy", "catalog busy")
+    try:
+        frame = runner.frame(dataset_version)
+        if getattr(runner, "product_version", None) != dataset_version:
+            runner.products = (
+                frame[["item_id", "store_id", "cat_id"]]
+                .drop_duplicates()
+                .sort_values(["store_id", "item_id"])
+            )
+            runner.product_version = dataset_version
+        return _page(
+            len(runner.products),
+            limit,
+            offset,
+            runner.products.iloc[offset : offset + limit].to_dict("records"),
+        )
+    except ValueError as exc:
+        raise _error(422, "invalid_dataset", "dataset unavailable") from exc
+    finally:
+        runner.lock.release()
+
+
+@router.get("/forecast-summary")
+def summary(
+    db: Db, user: Annotated[UserRow, Depends(require_roles(*READ_ROLES))]
+) -> dict[str, int]:
+    return {
+        state: int(count)
+        for state, count in db.execute(
+            select(ForecastJobRow.status, func.count()).group_by(ForecastJobRow.status)
+        )
+    }
+
+
+@router.post("/forecasts/{job_id}/cancel")
+def cancel(
+    job_id: str,
+    request: Request,
+    db: Db,
+    user: Annotated[UserRow, Depends(require_roles(*FORECAST_ROLES))],
+) -> dict[str, str]:
+    allowed = update(ForecastTask).where(ForecastTask.job_id == job_id, ForecastTask.ready < CLOSED)
+    if user.role != "administrator":
+        allowed = allowed.where(ForecastTask.owner == user.username)
+    if not db.scalar(allowed.values(ready=CLOSED, fingerprint=None).returning(ForecastTask.job_id)):
+        raise _error(409, "not_cancellable", "job closed or owned by another user")
+    db.execute(
+        update(ForecastJobRow)
+        .where(ForecastJobRow.id == job_id)
+        .values(status="cancelled", finished_at=now_text())
     )
-    db.add(job)
     audit(
         db,
         actor=user.username,
-        action="create_forecast",
-        target=job.id,
+        action="cancel_forecast",
+        target=job_id,
         request_id=str(request.state.request_id),
-        outcome="queued",
+        outcome="cancelled",
     )
     db.commit()
-    request.app.state.forecast_runner.submit(job.id)
-    return {"id": job.id, "status": "queued"}
+    return {"id": job_id, "status": "cancelled"}
 
 
 @router.get("/forecasts/{job_id}")
@@ -407,15 +534,38 @@ def get_forecast(
     job_id: str,
     db: Db,
     user: Annotated[UserRow, Depends(require_roles(*READ_ROLES))],
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
 ) -> dict[str, object]:
-    del user
     job = db.get(ForecastJobRow, job_id)
     if job is None:
         raise HTTPException(
             status_code=404, detail={"code": "not_found", "detail": "forecast job not found"}
         )
-    rows = db.scalars(select(ForecastRow).where(ForecastRow.job_id == job_id)).all()
+    task = db.get(ForecastTask, job_id)
+    rows = (
+        db.scalars(
+            select(ForecastRow)
+            .where(ForecastRow.job_id == job_id)
+            .order_by(ForecastRow.id)
+            .offset(offset)
+            .limit(limit + 1)
+        ).all()
+        if job.status == "completed"
+        else []
+    )
     return {
+        "has_more": len(rows) > limit,
+        "progress": dict(
+            done=task.done, total=task.total, attempts=task.attempts, failure=task.failure
+        )
+        if task
+        else None,
+        "can_cancel": bool(
+            task
+            and task.ready < CLOSED
+            and (task.owner == user.username or user.role == "administrator")
+        ),
         "id": job.id,
         "status": job.status,
         "dataset_version": job.dataset_version,
@@ -435,7 +585,7 @@ def get_forecast(
                 "dataset_version": row.dataset_version,
                 "feature_pipeline_version": row.feature_pipeline_version,
             }
-            for row in rows
+            for row in rows[:limit]
         ],
     }
 
@@ -447,26 +597,44 @@ def export_forecast(
     user: Annotated[UserRow, Depends(require_roles(*EXPORT_ROLES))],
 ) -> Response:
     del user
-    rows = db.scalars(select(ForecastRow).where(ForecastRow.job_id == job_id)).all()
-    lines = [
-        "item_id,store_id,origin_date,target_date,horizon,prediction,model_version,dataset_version"
-    ]
-    for row in rows:
-        lines.append(
-            ",".join(
-                [
-                    row.item_id,
-                    row.store_id,
-                    row.origin_date,
-                    row.target_date,
-                    str(row.horizon),
-                    str(row.prediction),
-                    row.model_version,
-                    row.dataset_version,
-                ]
-            )
-        )
-    return Response(content="\n".join(lines) + "\n", media_type="text/csv")
+    job = db.get(ForecastJobRow, job_id)
+    if not job or job.status != "completed":
+        raise _error(409, "not_ready", "completed job required")
+
+    def chunks() -> Iterator[str]:
+        fields = [
+            "item_id",
+            "store_id",
+            "origin_date",
+            "target_date",
+            "horizon",
+            "prediction",
+            "model_version",
+            "dataset_version",
+        ]
+        yield ",".join(fields) + "\n"
+        last = ""
+        while True:
+            rows = db.scalars(
+                select(ForecastRow)
+                .where(ForecastRow.job_id == job_id, ForecastRow.id > last)
+                .order_by(ForecastRow.id)
+                .limit(500)
+            ).all()
+            if not rows:
+                break
+            last = rows[-1].id
+            buffer = io.StringIO()
+            writer = csv.writer(buffer)
+            writer.writerows([getattr(row, field) for field in fields] for row in rows)
+            db.commit()
+            yield buffer.getvalue()
+
+    return StreamingResponse(
+        chunks(),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=forecasts.csv"},
+    )
 
 
 @router.post("/inventory", status_code=201)

@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     monitoring_db: str = ""
     monitoring_policy: str = "configs/monitoring/policy.yaml"
     demo_mode: bool = False
+    forecast_worker: str = "auto"
+    forecast_warmup: bool = False
 
     def resolved_database_url(self) -> str:
         """SQLAlchemy URL. An explicit app URL wins. A PostgreSQL URL gains the psycopg driver."""

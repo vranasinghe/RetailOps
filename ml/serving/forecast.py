@@ -16,6 +16,8 @@ def generate_forecast(
     origin: str,
     horizons: list[int],
     model: Any,
+    *,
+    codes: CategoryCodes | None = None,
 ) -> list[dict[str, Any]]:
     """Score one origin with the same rows training builds.
 
@@ -26,7 +28,7 @@ def generate_forecast(
     origin_ts = pd.Timestamp(origin)
     if not (pd.to_datetime(history["date"]) <= origin_ts).any():
         raise ValueError("no observations on or before the origin")
-    codes = CategoryCodes.fit(history.loc[pd.to_datetime(history["date"]) <= origin_ts])
+    codes = codes or CategoryCodes.fit(history.loc[pd.to_datetime(history["date"]) <= origin_ts])
     rows = build_at_origin(history, origin_ts, horizons, codes)
     if rows.empty:
         raise ValueError("feature build produced no rows at the origin")

@@ -17,6 +17,9 @@ class UserBody(BaseModel):
 
 
 class ForecastBody(BaseModel):
+    stores: list[str] = Field(default_factory=list, max_length=100)
+    categories: list[str] = Field(default_factory=list, max_length=50)
+    products: list[str] = Field(default_factory=list, max_length=500)
     dataset_version: str = Field(min_length=1, max_length=64)
     origin: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     horizons: list[int] = Field(default_factory=lambda: [7], min_length=1, max_length=3)

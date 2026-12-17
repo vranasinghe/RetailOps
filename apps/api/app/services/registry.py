@@ -95,6 +95,9 @@ class MlflowRegistry:
         self._set_uri()
         return load_checked(model_name, "champion")
 
+    def load_version(self, model_name: str, version: str) -> Any:
+        return self._load_version(model_name, version)
+
     def _load_version(self, model_name: str, version: str) -> Any:
         import mlflow
         from ml.tracking.checksum import ArtifactChecksumError, directory_sha256
