@@ -14,6 +14,7 @@ export default defineConfig({
   retries: 0,
   use: {
     baseURL: "http://127.0.0.1:3010",
+    ...(process.env.RETAILOPS_E2E_CHROME === "1" ? { channel: "chrome" } : {}),
     trace: "retain-on-failure",
   },
   projects: [

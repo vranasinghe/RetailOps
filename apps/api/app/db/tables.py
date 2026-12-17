@@ -119,3 +119,15 @@ class PipelineRequestRow(Base):
     prefect_flow_run_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     requested_by: Mapped[str] = mapped_column(String(128))
     created_at: Mapped[str] = mapped_column(String(40))
+
+
+class RecommendationRow(Base):
+    __tablename__ = "inventory_recommendations"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    revision: Mapped[int] = mapped_column()
+    state: Mapped[str] = mapped_column(String(16))
+    snapshot: Mapped[str] = mapped_column(Text)
+    decision: Mapped[str] = mapped_column(Text)
+    changes: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[str] = mapped_column(String(40))
+    expires_at: Mapped[str] = mapped_column(String(40))

@@ -25,7 +25,7 @@ class ForecastBody(BaseModel):
 class InventoryBody(BaseModel):
     item_id: str = Field(min_length=1, max_length=64)
     store_id: str = Field(min_length=1, max_length=64)
-    on_hand: float | None = None
+    on_hand: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     lead_time_days: int | None = Field(default=None, ge=0, le=365)
     safety_stock: float | None = Field(default=None, ge=0)
     source: str = Field(pattern="^(synthetic|recorded)$")

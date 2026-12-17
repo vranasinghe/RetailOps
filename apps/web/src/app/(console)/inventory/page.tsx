@@ -9,6 +9,7 @@ import { inventoryLabel } from "@/lib/labels";
 import type { InventoryDecision } from "@/lib/types";
 import { Field, PageTitle, controlClass } from "@/components/page";
 import { useDemoMode, useSession } from "@/components/shell";
+import { Replenishment } from "@/components/replenishment";
 import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorState, LoadingBlock, Surface } from "@/components/ui/states";
 
@@ -114,7 +115,7 @@ export default function InventoryPage() {
               </select>
             </Field>
             <Field label="On hand">
-              <input className={controlClass} name="on_hand" type="number" step="any" />
+              <input className={controlClass} name="on_hand" type="number" min="0" step="any" />
             </Field>
             <Field label="Lead time days">
               <input className={controlClass} name="lead_time_days" type="number" defaultValue={7} />
@@ -142,6 +143,7 @@ export default function InventoryPage() {
         ) : null}
         {writeMessage ? <p className="mt-4 text-sm">{writeMessage}</p> : null}
       </Surface>
+      {operate && <Replenishment admin={role === "administrator"} />}
     </>
   );
 }

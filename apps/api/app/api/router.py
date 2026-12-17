@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse, Response
 from ml.monitoring.metrics import CONTENT_TYPE, exposition
 
 from app.api.pipelines import router as pipelines_router
+from app.api.replenishment import router as replenishment_router
 from app.api.v1 import router as v1_router
 from app.core.config import Settings
 from app.core.health import CheckResult, liveness_payload, readiness
@@ -12,6 +13,7 @@ from app.core.health import CheckResult, liveness_payload, readiness
 router = APIRouter()
 router.include_router(pipelines_router)
 router.include_router(v1_router)
+router.include_router(replenishment_router)
 
 
 def _ready_payload(result: CheckResult) -> dict[str, object]:
