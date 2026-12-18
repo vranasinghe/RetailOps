@@ -9,6 +9,7 @@ import pandas as pd
 from ml.forecasting.contract import FEATURE_PIPELINE_VERSION, PREDICTION_COLUMN
 from ml.forecasting.features import CategoryCodes, build_at_origin, numeric_feature_columns
 from ml.forecasting.phase12.demand import constrain
+from ml.monitoring.metrics import CORRECTED, MISSING
 
 
 def generate_forecast(
@@ -34,6 +35,7 @@ def generate_forecast(
         raise ValueError("feature build produced no rows at the origin")
     missing = [column for column in numeric_feature_columns() if column not in rows.columns]
     if missing:
+        MISSING.inc(len(missing))
         raise ValueError("missing features: " + ",".join(missing))
     cast = {column: "float64" for column in numeric_feature_columns()}
     scored = rows.astype(cast)
@@ -46,7 +48,8 @@ def generate_forecast(
     frame = predicted if isinstance(predicted, pd.DataFrame) else pd.DataFrame(predicted)
     if PREDICTION_COLUMN not in frame.columns:
         raise ValueError("model output has no prediction column")
-    values, _ = constrain(frame[PREDICTION_COLUMN].to_numpy())
+    values, corrected = constrain(frame[PREDICTION_COLUMN].to_numpy())
+    CORRECTED.inc(corrected)
     if len(values) != len(rows):
         raise ValueError("prediction count does not match feature rows")
     output: list[dict[str, Any]] = []

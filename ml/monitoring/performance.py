@@ -77,7 +77,9 @@ def evaluate_performance(
     pending_rows = int(len(predicted.index) - len(released.index))
     observed = actuals.copy()
     observed["date"] = pd.to_datetime(observed["date"])
-    observed = observed.loc[observed["date"] <= limit]
+    observed = observed.loc[observed["date"] <= limit].dropna(subset=["unit_sales"])
+    if observed.duplicated(["item_id", "store_id", "date"]).any():
+        raise ValueError("duplicate actuals")
     merged = released.merge(
         observed,
         left_on=["item_id", "store_id", "target_date"],
@@ -88,6 +90,7 @@ def evaluate_performance(
         "clock": limit.date().isoformat(),
         "wape_threshold": wape_threshold,
         "pending_rows": pending_rows,
+        "missing_rows": len(released) - len(merged),
         "scored_rows": int(len(merged.index)),
         "performance_degraded": False,
     }
@@ -98,6 +101,12 @@ def evaluate_performance(
             "detail": "actual sales for this forecast are not available",
         }
     metrics = regression_metrics(merged["unit_sales"].to_numpy(), merged["prediction"].to_numpy())
+    if {"lower", "upper"} <= set(merged.columns):
+        intervals = merged.dropna(subset=["lower", "upper"])
+        if not intervals.empty:
+            base["coverage"] = float(
+                intervals["unit_sales"].between(intervals["lower"], intervals["upper"]).mean()
+            )
     wape = metrics["wape"]
     by_category = _grouped_wape(merged, "cat_id") if "cat_id" in merged.columns else {}
     merged["horizon_key"] = merged["horizon"].astype(int)

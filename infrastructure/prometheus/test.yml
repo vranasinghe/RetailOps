@@ -1,0 +1,17 @@
+evaluation_interval: 1m
+rule_files:
+- alerts.yml
+tests:
+- alert_rule_test:
+  - alertname: DiskFull
+    eval_time: 1m
+    exp_alerts: []
+  - alertname: DiskFull
+    eval_time: 3m
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+  input_series:
+  - series: retailops_disk_used_ratio
+    values: 0.95x5
+  interval: 1m

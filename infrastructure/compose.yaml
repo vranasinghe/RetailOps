@@ -214,6 +214,14 @@ services:
     cpus: "1.0"
     restart: unless-stopped
 
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    profiles: ["monitoring"]
+    volumes:
+      - ./prometheus/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    networks: [retailops]
+    restart: unless-stopped
+
   prometheus:
     image: prom/prometheus:v3.4.1
     profiles: ["monitoring"]
@@ -223,6 +231,7 @@ services:
       - --web.listen-address=0.0.0.0:9090
     volumes:
       - ./prometheus/prometheus.compose.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus-data:/prometheus
     networks: [retailops]
     mem_limit: 256m

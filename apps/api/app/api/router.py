@@ -41,6 +41,8 @@ def ready(request: Request) -> JSONResponse:
 
 
 @router.get("/metrics")
-def metrics() -> Response:
+def metrics(request: Request) -> Response:
     """Prometheus text. Series do not use a product id label."""
-    return Response(content=exposition(), media_type=CONTENT_TYPE)
+    from app.services.telemetry import snapshot
+
+    return Response(content=exposition() + snapshot(request.app.state), media_type=CONTENT_TYPE)

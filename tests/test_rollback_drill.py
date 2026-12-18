@@ -7,18 +7,21 @@ MLflow after each step rather than trusting the API's response.
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 import mlflow
 from fastapi.testclient import TestClient
 from ml.tracking.registry import register_logged_model
 from mlflow.tracking import MlflowClient
+from sqlalchemy import text
 from tests.conftest import MODEL_NAME, build_champion_store
 
 from app.core.config import Settings
 from app.db.base import Base
 from app.main import create_app
 from app.services.identity import create_user
+from app.services.registry import _sample_frame
 
 
 def _champion(uri: str) -> str:
@@ -73,6 +76,8 @@ def test_activate_then_roll_back_on_a_real_registry(tmp_path: Path) -> None:
     )
     headers = {"x-csrf-token": str(login.json()["csrf_token"])}
 
+    sample = _sample_frame()
+    original = application.state.registry.load_champion(MODEL_NAME).predict(sample)
     requested = client.post(
         "/api/v1/deployments", json={"model_name": MODEL_NAME, "version": second}, headers=headers
     )
@@ -83,6 +88,8 @@ def test_activate_then_roll_back_on_a_real_registry(tmp_path: Path) -> None:
     assert _champion(store.uri) == second
     assert application.state.champion_cache.version == second
 
+    assert len(application.state.champion_cache.model.predict(sample)) == 1
+    start = time.perf_counter()
     rolled = client.post(
         f"/api/v1/deployments/{deployment_id}/rollback", json={"version": first}, headers=headers
     )
@@ -90,6 +97,20 @@ def test_activate_then_roll_back_on_a_real_registry(tmp_path: Path) -> None:
     assert _champion(store.uri) == first
     assert application.state.champion_cache.version == first
 
+    import numpy as np
+
+    np.testing.assert_allclose(application.state.champion_cache.model.predict(sample), original)
+    with application.state.engine.connect() as conn:
+        assert (
+            conn.execute(
+                text(
+                    "SELECT count(*) FROM audit_events WHERE actor='ada' "
+                    "AND action='rollback' AND outcome='rolled_back'"
+                )
+            ).scalar()
+            == 1
+        )
+    print("rollback_verified_seconds", time.perf_counter() - start)
     refused = client.post(
         f"/api/v1/deployments/{deployment_id}/rollback", json={"version": "999"}, headers=headers
     )

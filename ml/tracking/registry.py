@@ -226,6 +226,9 @@ def submit_candidate(
             gate_report=report.as_dict(),
         )
         return report
+    client.set_model_version_tag(
+        model_name, version, "evaluated_against", str(incumbent["version"]) if incumbent else "none"
+    )
     client.set_registered_model_alias(model_name, CHALLENGER, version)
     client.set_model_version_tag(model_name, version, "evaluation_status", "pending_approval")
     store.record(

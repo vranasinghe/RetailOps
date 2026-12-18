@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from ml.monitoring.metrics import elapsed_since, observe_http
+from ml.monitoring.metrics import ACTIVE, elapsed_since, observe_http
 from sqlalchemy import select
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
@@ -79,17 +79,23 @@ class MetricsMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next):  # type: ignore[no-untyped-def]
         started = time.perf_counter()
-        response = await call_next(request)
-        if request.url.path != "/metrics":
-            route = request.scope.get("route")
-            template = getattr(route, "path", None) or "unmatched"
-            observe_http(
-                request.method,
-                str(template),
-                response.status_code,
-                elapsed_since(started),
-            )
-        return response
+        if request.url.path == "/metrics":
+            return await call_next(request)
+        code = 500
+        with ACTIVE.track_inprogress():
+            try:
+                response = await call_next(request)
+                code = response.status_code
+                return response
+            finally:
+                template = getattr(request.scope.get("route"), "path", None) or "unmatched"
+                method = (
+                    request.method
+                    if request.method
+                    in {"GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"}
+                    else "OTHER"
+                )
+                observe_http(method, str(template), code, elapsed_since(started))
 
 
 def create_app(

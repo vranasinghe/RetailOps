@@ -1,0 +1,12 @@
+[Unit]
+Description=Evaluate RetailOps retraining eligibility
+
+[Service]
+Type=oneshot
+User=retailops
+WorkingDirectory=/srv/retailops
+EnvironmentFile=/secure/retraining.env
+ExecStart=/srv/retailops/.venv/bin/python -m pipelines.candidate scheduled ${DATASET_VERSION} ${NEW_ROWS} ${WINDOW_ID}
+NoNewPrivileges=yes
+UMask=0077
+TimeoutStartSec=4h

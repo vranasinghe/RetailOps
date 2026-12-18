@@ -16,6 +16,7 @@ import pandas as pd
 from ml.forecasting.contract import FEATURE_PIPELINE_VERSION
 from ml.forecasting.features import CategoryCodes
 from ml.ingestion.catalog import DatasetCatalog
+from ml.monitoring.metrics import FORECAST_FAILURES, INFERENCE, PREDICTIONS
 from ml.serving.forecast import generate_forecast
 from ml.training_gate import load_training_frame
 from sqlalchemy import delete, insert, select, update
@@ -260,13 +261,14 @@ class ForecastRunner:
                         )
                     ):
                         return True
-                with self.lock:
+                with self.lock, INFERENCE.time():
                     predictions = generate_forecast(
                         subset, job.origin, horizons, model, codes=codes
                     )
                 done = min(offset + CHUNK, len(keys))
                 if len(predictions) != (done - offset) * len(horizons):
                     raise ValueError("incomplete forecast")
+                PREDICTIONS.inc(len(predictions))
                 with self.sessions.begin() as db:
                     active = db.scalar(
                         update(Task)
@@ -312,6 +314,7 @@ class ForecastRunner:
                     failure=failure, ready=time.time() + 2**attempt if retry else CLOSED
                 )
                 if not retry:
+                    FORECAST_FAILURES.inc()
                     values["fingerprint"] = None
                 if db.scalar(
                     update(Task)

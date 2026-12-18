@@ -924,6 +924,8 @@ def activate_deployment(
         raise _error(409, "invalid_deployment", "pending configured model required")
     force = not _settings(request).secure and request.headers.get("x-force-health-failure") == "1"
     try:
+        if _settings(request).secure:
+            request.app.state.registry.require_candidate(row.model_name, row.version)
         previous = controller.activate(row.model_name, row.version, force_fail=force)
         row.previous_champion = previous or None
         row.status = "active"
@@ -986,6 +988,12 @@ def rollback_deployment(
     )
     controller = DeploymentController(registry, request.app.state.champion_cache)
     try:
+        if _settings(request).secure and (
+            body.version != original.previous_champion
+            or original.status != "active"
+            or original.version != current
+        ):
+            raise ValueError("rollback requires the previous champion")
         controller.rollback(original.model_name, body.version)
     except Exception as exc:
         row.status = "failed"

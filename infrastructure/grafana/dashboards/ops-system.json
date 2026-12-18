@@ -1,0 +1,72 @@
+{
+  "uid": "ops-system",
+  "title": "System overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Process Cpu Percent",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "retailops"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "retailops_process_cpu_percent"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Process Memory Bytes",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "retailops"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "retailops_process_memory_bytes"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Disk Used Ratio",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "retailops"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "retailops_disk_used_ratio"
+        }
+      ]
+    }
+  ]
+}

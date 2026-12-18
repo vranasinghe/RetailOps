@@ -13,3 +13,4 @@ dc() {
 trap 'dc start mlflow api web' EXIT
 dc stop web api mlflow
 .venv/bin/python infrastructure/recovery.py backup "$2"
+dc run --rm --no-deps -T api touch data/backup.success
