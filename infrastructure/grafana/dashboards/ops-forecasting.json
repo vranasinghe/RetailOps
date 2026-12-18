@@ -1,0 +1,198 @@
+{
+  "uid": "ops-forecasting",
+  "title": "Forecasting model performance",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Predictions Total",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "retailops"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "retailops_predictions_total"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Inference Seconds Sum",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "retailops"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "retailops_inference_seconds_sum"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Forecast Bias",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "retailops"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "retailops_forecast_bias"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Wape",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "retailops"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "retailops_wape"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Coverage",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "retailops"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "retailops_coverage"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Active Version",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "retailops"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "retailops_active_version"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Negative Corrections Total",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "retailops"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "retailops_negative_corrections_total"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Missing Features Total",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "retailops"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "retailops_missing_features_total"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Forecast Job Failures Total",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "retailops"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "retailops_forecast_job_failures_total"
+        }
+      ]
+    }
+  ]
+}

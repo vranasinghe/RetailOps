@@ -1,0 +1,17 @@
+name: authorized-private-training
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  train:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && vars.PRIVATE_TRAINING_ENABLED == 'true' && github.event.repository.private
+    environment: private-training
+    runs-on: [self-hosted, linux, isolated-m5]
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Run only on a restricted disposable runner
+        run: bash scripts/private-training.sh

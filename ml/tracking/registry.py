@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -104,10 +105,36 @@ def champion_snapshot(model_name: str) -> dict[str, Any] | None:
     }
 
 
-def smoke_check(model_uri: str, sample: pd.DataFrame) -> tuple[bool, bool, float | None]:
+def _verified_load(uri: str, expected: str) -> Any:
+    if not re.fullmatch(r"runs:/[a-f0-9]{32}/model", uri) or not re.fullmatch(
+        r"[a-f0-9]{64}", expected
+    ):
+        raise ArtifactChecksumError("untrusted model source or digest")
+    local = Path(mlflow.artifacts.download_artifacts(artifact_uri=uri))
+    if local.is_symlink() or any(p.is_symlink() for p in local.rglob("*")):
+        raise ArtifactChecksumError("linked model artifact refused")
+    if directory_sha256(local) != expected:
+        raise ArtifactChecksumError("model checksum mismatch")
+    return mlflow.pyfunc.load_model(str(local))
+
+
+def verified_version(version: Any) -> Any:
+    run_id = str(version.run_id)
+    tags = _tags(version)
+    if str(version.source) != f"runs:/{run_id}/model" or tags.get("run_id") != run_id:
+        raise ArtifactChecksumError("model source does not match its registered run")
+    expected = tags.get("artifact_sha256", "")
+    if not expected or _client().get_run(run_id).data.tags.get("artifact_sha256") != expected:
+        raise ArtifactChecksumError("missing or inconsistent artifact checksum")
+    return _verified_load(str(version.source), expected)
+
+
+def smoke_check(
+    model_uri: str, sample: pd.DataFrame, expected: str
+) -> tuple[bool, bool, float | None]:
     """Load the pyfunc model, predict one row, and time a small batch."""
     try:
-        loaded = mlflow.pyfunc.load_model(model_uri)
+        loaded = _verified_load(model_uri, expected)
         samples: list[float] = []
         result = None
         for _ in range(20):
@@ -129,15 +156,7 @@ def load_checked(model_name: str, alias: str) -> Any:
     """Load an alias only when the downloaded artifact matches the registered checksum."""
     client = _client()
     version = client.get_model_version_by_alias(model_name, alias)
-    tags = _tags(version)
-    expected = tags.get("artifact_sha256")
-    if not expected:
-        raise ArtifactChecksumError("model version has no artifact checksum")
-    local = Path(mlflow.artifacts.download_artifacts(artifact_uri=str(version.source)))
-    actual = directory_sha256(local)
-    if actual != expected:
-        raise ArtifactChecksumError(f"expected {expected} and computed {actual}")
-    return mlflow.pyfunc.load_model(str(local))
+    return verified_version(version)
 
 
 def submit_candidate(
@@ -207,6 +226,9 @@ def submit_candidate(
             gate_report=report.as_dict(),
         )
         return report
+    client.set_model_version_tag(
+        model_name, version, "evaluated_against", str(incumbent["version"]) if incumbent else "none"
+    )
     client.set_registered_model_alias(model_name, CHALLENGER, version)
     client.set_model_version_tag(model_name, version, "evaluation_status", "pending_approval")
     store.record(

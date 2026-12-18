@@ -19,6 +19,7 @@ import yaml
 from ml.forecasting.cli import load_config, resolve_report
 from ml.forecasting.holdout import load_locked_holdout
 from ml.forecasting.train import finish_selected, validate_candidates
+from ml.forecasting.tuning import with_tuning_overrides
 from ml.tracking.approvals import ApprovalStore
 from ml.tracking.policy import load_policy
 from ml.tracking.publish import publish_training
@@ -85,6 +86,8 @@ def publish_main(argv: list[str]) -> int:
     parser.add_argument("--approver", default=None)
     parser.add_argument("--reject-version", default=None)
     parser.add_argument("--reject-reason", default="rejected by operator")
+    parser.add_argument("--tune", action="store_true", help="Run the Optuna study first.")
+    parser.add_argument("--n-trials", type=int, default=None, help="Trial budget per family.")
     args = parser.parse_args(argv)
     tracking = load_yaml(args.tracking)
     tracking_uri = args.tracking_uri or str(tracking["tracking_uri"])
@@ -102,7 +105,9 @@ def publish_main(argv: list[str]) -> int:
     report = resolve_report(args.data_root, load_config(args.config).get("dataset_version"))
     history = load_training_frame(args.data_root, report)
     dataset = _dataset(report)
-    config = load_config(args.config)
+    config = with_tuning_overrides(
+        load_config(args.config), enable=args.tune, n_trials=args.n_trials
+    )
     started = time.perf_counter()
     prepared = validate_candidates(history, config=config, dataset=dataset, figure_dir=args.figures)
     holdout = load_locked_holdout(args.data_root, report)
@@ -124,7 +129,7 @@ def publish_main(argv: list[str]) -> int:
     try:
         published = publish_training(
             history=history,
-            config=config,
+            config=prepared["config"],
             validation=prepared["full"],
             holdout=payload["holdout"],
             selected_model=str(payload["selected_model"]),

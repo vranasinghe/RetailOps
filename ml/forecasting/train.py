@@ -10,20 +10,31 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from ml.forecasting.baselines import naive_predict, seasonal_naive_predict
+from ml.forecasting.backtest import fold_frames, prepare_backtest
+from ml.forecasting.baselines import (
+    moving_average_predict,
+    naive_predict,
+    seasonal_naive_predict,
+    tsb_predict,
+    weekday_mean_predict,
+)
 from ml.forecasting.boosters import fit_lightgbm, fit_xgboost, predict_booster
 from ml.forecasting.eda import write_dataset_charts, write_forecast_chart, write_validation_chart
 from ml.forecasting.features import CategoryCodes, build_direct_rows, numeric_feature_columns
 from ml.forecasting.metrics import grouped_rmsse, mean_metric, regression_metrics
-from ml.forecasting.splits import rolling_origin_folds
+from ml.forecasting.tuning import tune_boosters, tuning_settings
 
-CANDIDATES = ("naive", "seasonal_naive", "lightgbm", "xgboost")
-BASELINES = ("naive", "seasonal_naive")
+BASELINES = ("naive", "seasonal_naive", "moving_average", "weekday_mean", "tsb")
 BOOSTERS = ("lightgbm", "xgboost")
+CANDIDATES = BASELINES + BOOSTERS
 
 
 def select_candidate(models: dict[str, dict[str, Any]]) -> str:
-    """Lowest validation WAPE, then MAE. A tie stays with the simpler baseline."""
+    """Lowest validation WAPE, then MAE. A tie stays with the simpler baseline.
+
+    Only the families present in `models` are ranked, so older metrics without the
+    newer baselines still select.
+    """
 
     def ranking(name: str) -> tuple[float, float, str]:
         row = models[name]
@@ -35,8 +46,14 @@ def select_candidate(models: dict[str, dict[str, Any]]) -> str:
             name,
         )
 
-    best_baseline = min(BASELINES, key=ranking)
-    best_booster = min(BOOSTERS, key=ranking)
+    baselines = [name for name in BASELINES if name in models]
+    boosters = [name for name in BOOSTERS if name in models]
+    if not baselines:
+        raise ValueError("selection needs at least one baseline score")
+    best_baseline = min(baselines, key=ranking)
+    if not boosters:
+        return best_baseline
+    best_booster = min(boosters, key=ranking)
     if ranking(best_booster)[:2] < ranking(best_baseline)[:2]:
         return best_booster
     return best_baseline
@@ -78,6 +95,12 @@ def _predict(
         return naive_predict(rows)
     if name == "seasonal_naive":
         return seasonal_naive_predict(rows, history, seasonal_period)
+    if name == "moving_average":
+        return moving_average_predict(rows)
+    if name == "weekday_mean":
+        return weekday_mean_predict(rows, history)
+    if name == "tsb":
+        return tsb_predict(rows, history)
     if model is None:
         raise ValueError(f"{name} requires a fitted model")
     return predict_booster(model, rows.loc[:, numeric_feature_columns()])
@@ -132,36 +155,22 @@ def cross_validate(
     holdout_start: str | None,
 ) -> dict[str, Any]:
     """Score every candidate on rolling origins. This function does not open a holdout file."""
-    observed = history.copy()
-    observed["date"] = pd.to_datetime(observed["date"])
-    if holdout_start is not None and observed["date"].max() >= pd.Timestamp(holdout_start):
+    if holdout_start is not None and pd.to_datetime(history["date"]).max() >= pd.Timestamp(
+        holdout_start
+    ):
         raise ValueError("cross_validate received locked holdout dates")
-    codes = CategoryCodes.fit(observed)
-    folds = rolling_origin_folds(
-        observed["date"],
+    backtest = prepare_backtest(
+        history,
+        horizons=horizons,
         n_folds=n_folds,
         min_history_days=min_history_days,
-        max_horizon=max(horizons),
         holdout_start=holdout_start,
     )
-    rows = build_direct_rows(
-        observed,
-        horizons=horizons,
-        calendar=observed,
-        codes=codes,
-        sales_for_targets=observed,
-    )
-    rows["origin_date"] = pd.to_datetime(rows["origin_date"])
-    rows["target_date"] = pd.to_datetime(rows["target_date"])
+    observed = backtest.observed
     features = numeric_feature_columns()
     fold_metrics: list[dict[str, Any]] = []
-    for fold in folds:
-        train = rows.loc[rows["target_date"] <= fold.origin]
-        valid = rows.loc[rows["origin_date"] == fold.origin]
-        if train.empty or valid.empty:
-            raise ValueError(f"fold {fold.fold_id} has no training or validation rows")
-        if pd.to_datetime(valid["target_date"]).max() != fold.validation_end:
-            raise ValueError(f"fold {fold.fold_id} validation dates do not match the splitter")
+    for fold in backtest.folds:
+        train, valid = fold_frames(backtest, fold)
         target = train["target"].to_numpy(dtype=float)
         fitted = {
             "lightgbm": fit_lightgbm(train.loc[:, features], target, lightgbm_params),
@@ -332,14 +341,32 @@ def validate_candidates(
         holdout_start=holdout_value,
     )
     _require_finite_probe(probe)
+    tuning = None
+    effective = dict(config)
+    settings = tuning_settings(config)
+    if settings is not None:
+        tuning = tune_boosters(
+            history, config=config, settings=settings, holdout_start=holdout_value
+        )
+        for family, record in tuning["families"].items():
+            effective[family] = dict(record["params"])
+        effective["tuned_families"] = sorted(tuning["families"])
+        effective["tuning_summary"] = {
+            family: {
+                "best_wape": record["best_wape"],
+                "n_complete": record["n_complete"],
+                "n_pruned": record["n_pruned"],
+            }
+            for family, record in tuning["families"].items()
+        }
     full = cross_validate(
         history,
         horizons=[int(value) for value in config["horizons"]],
         n_folds=int(config["n_folds"]),
         min_history_days=min_history_days,
         seasonal_period=seasonal_period,
-        lightgbm_params=dict(config["lightgbm"]),
-        xgboost_params=dict(config["xgboost"]),
+        lightgbm_params=dict(effective["lightgbm"]),
+        xgboost_params=dict(effective["xgboost"]),
         holdout_start=holdout_value,
     )
     winner = select_candidate(full["models"])
@@ -347,6 +374,8 @@ def validate_candidates(
         "label": label,
         "charts": charts,
         "probe": probe,
+        "tuning": tuning,
+        "config": effective,
         "full": full,
         "winner": winner,
     }
@@ -362,7 +391,12 @@ def finish_selected(
     output_dir: Path,
     figure_dir: Path,
 ) -> dict[str, Any]:
-    """Refit the winner and score the locked holdout once."""
+    """Refit the winner and score the locked holdout once.
+
+    When `validate_candidates` tuned the boosters, `prepared["config"]` holds the
+    tuned parameters and is used here in place of `config`.
+    """
+    config = dict(prepared.get("config", config))
     winner = str(prepared["winner"])
     codes, model = refit_selected(
         history,
@@ -423,6 +457,7 @@ def finish_selected(
             "models": prepared["full"]["models"],
         },
         "selected_model": winner,
+        "tuning": prepared.get("tuning"),
         "holdout": holdout_metrics,
         "artifact": artifact,
         "charts": charts,
@@ -435,4 +470,8 @@ def finish_selected(
     (output_dir / "config.json").write_text(
         json.dumps(_jsonable(config), indent=2), encoding="utf-8"
     )
+    if prepared.get("tuning") is not None:
+        (output_dir / "tuning.json").write_text(
+            json.dumps(_jsonable(prepared["tuning"]), indent=2), encoding="utf-8"
+        )
     return payload

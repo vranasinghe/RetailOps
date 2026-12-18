@@ -1,0 +1,5 @@
+# Forecast uncertainty
+
+For each horizon h, form a calibration sample of actual minus routed prediction from the final 28 development days. Add the empirical 10th, 50th, 90th and 95th percentiles of these residuals to the final routed point. Keep the point and median separate. No final actual participates in this step. Reject non-finite inputs, count crossings, clamp negative values and sort the quantiles in ascending order to restore monotonicity. Ties at zero are legitimate.
+
+Report pinball loss as the mean of max(q × error, (q − 1) × error) with error equal to actual minus predicted quantile. Calculate the fraction at or below each quantile, inclusive P10–P90 coverage, deviation from 80% and mean interval width. Inspect quantiles_by_horizon.json as well as the aggregate. The first synthetic panel has 24 residual observations per horizon. Series are related, future distributions can shift, and pooled errors can hide subgroup miscalibration. This is an evaluated residual interval with no coverage guarantee. Daily upper bounds cannot be summed to obtain a lead-time service quantile.

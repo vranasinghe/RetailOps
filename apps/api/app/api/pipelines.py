@@ -1,7 +1,9 @@
 """Pipeline run list and Prefect log lookup."""
 
 import os
+import re
 from pathlib import Path
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pipelines.logs import read_flow_logs
@@ -9,6 +11,7 @@ from pipelines.store import PipelineRun, PipelineStore
 
 from app.api.deps import require_roles
 from app.core.config import Settings
+from app.db.tables import UserRow
 
 READ_ROLES = ("administrator", "ml_engineer", "business_analyst", "viewer")
 
@@ -26,7 +29,7 @@ def _public(row: PipelineRun) -> dict[str, object]:
         "idempotency_key": row.idempotency_key,
         "prefect_flow_run_id": row.prefect_flow_run_id,
         "status": row.status,
-        "failure_reason": row.failure_reason,
+        "failure_reason": "pipeline failed" if row.failure_reason else None,
         "artifact_ref": row.artifact_ref,
         "stage": row.stage,
         "created_at": row.created_at,
@@ -49,7 +52,9 @@ def list_runs(request: Request) -> dict[str, object]:
 
 
 @router.get("/runs/{run_id}/logs")
-def run_logs(run_id: str, request: Request) -> dict[str, object]:
+def run_logs(
+    run_id: str, request: Request, user: Annotated[UserRow, Depends(require_roles(*READ_ROLES))]
+) -> dict[str, object]:
     """Fetch Prefect logs for a finished or failed run."""
     settings = request.app.state.settings
     if not isinstance(settings, Settings):
@@ -67,12 +72,20 @@ def run_logs(run_id: str, request: Request) -> dict[str, object]:
     try:
         try:
             logs = read_flow_logs(row.prefect_flow_run_id)
+            for line in logs:
+                if user.role not in {"administrator", "ml_engineer"}:
+                    line["message"] = f"{row.flow_name} / {row.id} / {row.status}"
+                elif re.search(
+                    r"(?i)(password|secret|token|authorization|://[^/ ]+@|api[_-]?key)",
+                    line.get("message", ""),
+                ):
+                    line["message"] = "[sensitive log entry withheld]"
             source = "prefect"
             error = None
-        except Exception as exc:
+        except Exception:
             logs = []
             source = "unavailable"
-            error = f"{type(exc).__name__}: {exc}"
+            error = "log service unavailable"
     finally:
         if settings.prefect_api_url:
             if previous is None:
@@ -83,7 +96,7 @@ def run_logs(run_id: str, request: Request) -> dict[str, object]:
         "run_id": row.id,
         "prefect_flow_run_id": row.prefect_flow_run_id,
         "status": row.status,
-        "failure_reason": row.failure_reason,
+        "failure_reason": "pipeline failed" if row.failure_reason else None,
         "log_source": source,
         "log_error": error,
         "logs": logs,

@@ -14,7 +14,7 @@ export default function DataPage() {
   const [offset, setOffset] = useState(0);
   const [filter, setFilter] = useState("");
   const query = useQuery({
-    queryKey: ["datasets", offset],
+    queryKey: ["datasets", offset, LIMIT],
     queryFn: () => api<Page<DatasetRow>>(`/api/v1/datasets?limit=${LIMIT}&offset=${offset}`),
   });
   const visible = useMemo(() => {

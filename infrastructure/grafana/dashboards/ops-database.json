@@ -1,0 +1,51 @@
+{
+  "uid": "ops-database",
+  "title": "Database health",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Db Up",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "retailops"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "retailops_db_up"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Db Checked Out",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "retailops"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "retailops_db_checked_out"
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Dataset strategy
 
-**Status:** Phase 02 pipeline is implemented for local files. No M5 file has been supplied in this workspace, so published chronology is still unverified against `calendar.csv`.  
+**Status:** Phase 02 pipeline is implemented for local files. `ingest-m5` checks the M5 files against the chronology below before ingesting them. No M5 file has been supplied in this workspace, so that chronology is still unverified against a real `calendar.csv`.  
 **Date:** 2026-11-30  
 **Decision:** ADR-0006, ADR-0007
 

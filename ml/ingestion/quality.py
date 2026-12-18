@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 
+import numpy as np
 import pandas as pd
 import pandera.pandas as pa
 from pandera.pandas import Check, Column, DataFrameSchema
@@ -56,6 +58,29 @@ class QualityAssessment:
     zero_sales_count: int = 0
     gap_series_count: int = 0
     null_counts: dict[str, int] = field(default_factory=dict)
+    details: dict[str, Any] = field(default_factory=dict)
+
+
+def partition_statistics(frame: pd.DataFrame, extreme_sales: int) -> dict[str, int]:
+    """Counts for one partition. Development counts drive warnings; holdout counts do not."""
+    if frame.empty or "unit_sales" not in frame.columns:
+        return {"rows": int(len(frame))}
+    sales = pd.to_numeric(frame["unit_sales"], errors="coerce")
+    prices = (
+        pd.to_numeric(frame["sell_price"], errors="coerce")
+        if "sell_price" in frame.columns
+        else pd.Series(np.nan, index=frame.index)
+    )
+    missing_price = prices.isna()
+    return {
+        "rows": int(len(frame)),
+        "observed_sales": int(sales.notna().sum()),
+        "zero_sales": int(sales.eq(0).sum()),
+        "extreme_sales": int(sales.gt(extreme_sales).sum()),
+        "missing_price": int(missing_price.sum()),
+        "missing_price_zero_sales": int((missing_price & sales.eq(0)).sum()),
+        "missing_price_positive_sales": int((missing_price & sales.gt(0)).sum()),
+    }
 
 
 def _null_counts(frame: pd.DataFrame) -> dict[str, int]:
@@ -74,12 +99,30 @@ def assess_quality(
     quarantine_series_fraction: float,
     extreme_sales: int,
     zero_fraction_warning: float,
+    statistics_frame: pd.DataFrame | None = None,
+    holdout_frame: pd.DataFrame | None = None,
+    details: dict[str, Any] | None = None,
 ) -> QualityAssessment:
-    """Classify a joined frame. Invalid frames do not become trainable."""
+    """Classify a joined frame. Invalid frames do not become trainable.
+
+    Integrity checks (negative or non-finite values, duplicates, gaps, schema) cover
+    every observed row, holdout included: a corrupt holdout blocks the version.
+    Statistical warnings (zero fraction, extreme sales) use `statistics_frame`, the
+    development rows, so holdout targets never change a development decision.
+    Missing prices are kept as nulls and counted, split by zero and positive sales;
+    they do not change the outcome, because in M5 a missing price usually means the
+    item was not on sale that week.
+    """
     reasons = list(dict.fromkeys(prior_reasons))
     warnings: list[str] = []
+    extra: dict[str, Any] = dict(details or {})
     if frame.empty and reasons:
-        return QualityAssessment(outcome=FAIL, reasons=reasons, null_counts={})
+        return QualityAssessment(outcome=FAIL, reasons=reasons, null_counts={}, details=extra)
+    statistics = frame if statistics_frame is None else statistics_frame
+    development = partition_statistics(statistics, extreme_sales)
+    extra["development"] = development
+    if holdout_frame is not None:
+        extra["holdout"] = partition_statistics(holdout_frame, extreme_sales)
 
     working = frame.copy()
     duplicate_key_count = 0
@@ -99,17 +142,27 @@ def assess_quality(
             )
         if negative_sales_count:
             reasons.append("negative_sales")
-        observed = int(sales.notna().sum())
-        if observed and (zero_sales_count / observed) > zero_fraction_warning:
+        observed = development.get("observed_sales", 0)
+        if observed and (development["zero_sales"] / observed) > zero_fraction_warning:
             warnings.append("high_zero_fraction")
-        if int(sales.gt(extreme_sales).fillna(False).sum()):
+        if development.get("extreme_sales", 0):
             warnings.append("extreme_sales")
     if "sell_price" in working.columns:
         prices = pd.to_numeric(working["sell_price"], errors="coerce")
         negative_price_count = int(prices.lt(0).fillna(False).sum())
         missing_price_count = int(prices.isna().sum())
+        non_finite = int(np.isinf(prices.to_numpy(dtype="float64", na_value=np.nan)).sum())
+        extra["non_finite_price_count"] = non_finite
+        if "unit_sales" in working.columns:
+            observed_sales = pd.to_numeric(working["unit_sales"], errors="coerce")
+            extra["missing_price_zero_sales"] = int((prices.isna() & observed_sales.eq(0)).sum())
+            extra["missing_price_positive_sales"] = int(
+                (prices.isna() & observed_sales.gt(0)).sum()
+            )
         if negative_price_count:
             reasons.append("negative_price")
+        if non_finite:
+            reasons.append("non_finite_price")
     if {"item_id", "store_id", "date"}.issubset(working.columns):
         duplicate_key_count = int(working.duplicated(subset=["item_id", "store_id", "date"]).sum())
         if duplicate_key_count:
@@ -136,6 +189,7 @@ def assess_quality(
                 zero_sales_count=zero_sales_count,
                 gap_series_count=gap_series_count,
                 null_counts=null_counts,
+                details=extra,
             )
     if "gap_quarantine" in reasons:
         return QualityAssessment(
@@ -149,6 +203,7 @@ def assess_quality(
             zero_sales_count=zero_sales_count,
             gap_series_count=gap_series_count,
             null_counts=null_counts,
+            details=extra,
         )
 
     schema_frame = working.copy()
@@ -172,6 +227,7 @@ def assess_quality(
             zero_sales_count=zero_sales_count,
             gap_series_count=gap_series_count,
             null_counts=null_counts,
+            details=extra,
         )
     outcome = PASS_WITH_WARNINGS if warnings else PASS
     return QualityAssessment(
@@ -185,4 +241,5 @@ def assess_quality(
         zero_sales_count=zero_sales_count,
         gap_series_count=gap_series_count,
         null_counts=null_counts,
+        details=extra,
     )

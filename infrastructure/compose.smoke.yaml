@@ -1,0 +1,81 @@
+# Disposable staging only. No host data, published ports or external service credentials.
+x-sandbox: &sandbox
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  tmpfs: ["/tmp:size=128m,mode=1777"]
+  pids_limit: 256
+  mem_limit: 2g
+
+networks:
+  default:
+    internal: true
+
+services:
+  postgres:
+    image: retailops-postgres:remediation
+    pull_policy: never
+    environment:
+      POSTGRES_PASSWORD: ${MIGRATION_PASSWORD:?}
+      POSTGRES_DB: retailops
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/var/lib/postgresql:size=512m,uid=70,gid=70,mode=0700"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "retailops"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  migrate:
+    <<: *sandbox
+    image: retailops-api:remediation
+    pull_policy: never
+    environment:
+      RETAILOPS_APP_DATABASE_URL: postgresql+psycopg://postgres:${MIGRATION_PASSWORD:?}@postgres:5432/retailops
+    command: ["alembic", "-c", "alembic.ini", "upgrade", "head"]
+    depends_on:
+      postgres: {condition: service_healthy}
+  grant:
+    image: retailops-postgres:remediation
+    pull_policy: never
+    <<: *sandbox
+    user: postgres
+    environment:
+      PGPASSWORD: ${MIGRATION_PASSWORD:?}
+      APP_PASSWORD: ${APP_PASSWORD:?}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        psql -X -h postgres -U postgres -d retailops -v ON_ERROR_STOP=1 <<'SQL'
+        \getenv password APP_PASSWORD
+        CREATE ROLE retailops_app LOGIN PASSWORD :'password' NOSUPERUSER NOCREATEDB NOCREATEROLE;
+        REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+        GRANT USAGE ON SCHEMA public TO retailops_app;
+        GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO retailops_app;
+        REVOKE ALL ON alembic_version FROM retailops_app;
+        REVOKE UPDATE, DELETE ON audit_events FROM retailops_app;
+        GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO retailops_app;
+        SQL
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+  api:
+    <<: *sandbox
+    image: retailops-api:remediation
+    pull_policy: never
+    environment:
+      RETAILOPS_DATABASE_URL: postgresql://retailops_app:${APP_PASSWORD:?}@postgres:5432/retailops
+      RETAILOPS_ENVIRONMENT: staging
+      RETAILOPS_PIPELINE_RUNNER: record
+      RETAILOPS_ADMIN_USERNAME: smoke
+      RETAILOPS_ADMIN_PASSWORD: ${SMOKE_PASSWORD:?}
+      RETAILOPS_MONITORING_DB: /tmp/monitoring.sqlite
+      RETAILOPS_PIPELINE_DB: /tmp/runs.sqlite
+      HOME: /tmp
+    depends_on:
+      grant: {condition: service_completed_successfully}
+  web:
+    <<: *sandbox
+    image: retailops-web:remediation
+    pull_policy: never
+    depends_on:
+      api: {condition: service_healthy}

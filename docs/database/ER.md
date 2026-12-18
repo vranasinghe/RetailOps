@@ -1,6 +1,6 @@
 # Application database
 
-Alembic revisions live in `apps/api/alembic`. `0001` creates the tables below. `0002` adds `ix_forecast_rows_job` on `forecast_rows.job_id`.
+Alembic revisions live in `apps/api/alembic`. `0001` creates the initial tables. `0002` adds `ix_forecast_rows_job` on `forecast_rows.job_id`.
 
 The application database does not copy MLflow or Prefect tables. `model_version`, `dataset_version`, and `prefect_flow_run_id` are external identifiers. Dataset reports stay in the Phase 02 catalog SQLite file. Pipeline execution rows stay in the Phase 05 run SQLite file.
 
@@ -11,6 +11,28 @@ erDiagram
     users ||--o{ sessions : has
     users ||--o{ audit_events : acts
     forecast_jobs ||--o{ forecast_rows : contains
+    forecast_jobs ||--o| forecast_tasks : schedules
+    forecast_tasks {
+        string job_id PK,FK
+        string fingerprint UK
+        string owner
+        string filters
+        int attempts
+        float ready
+        int done
+        int total
+        string failure
+    }
+    inventory_recommendations {
+        string id PK
+        int revision
+        string state
+        string snapshot
+        string decision
+        string changes
+        string created_at
+        string expires_at
+    }
 
     users {
         string id PK
@@ -82,6 +104,7 @@ erDiagram
         string model_name
         string version
         string previous_champion
+        string rollback_of
         string status
         string health_detail
         string requested_by

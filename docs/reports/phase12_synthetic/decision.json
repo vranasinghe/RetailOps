@@ -1,0 +1,159 @@
+{
+  "origins": [
+    "2022-08-12 00:00:00",
+    "2022-09-09 00:00:00",
+    "2022-10-07 00:00:00",
+    "2022-11-04 00:00:00",
+    "2022-12-02 00:00:00",
+    "2022-12-30 00:00:00"
+  ],
+  "overall": "tuned_lightgbm",
+  "parameters": {
+    "lightgbm": {
+      "bagging_freq": 1,
+      "deterministic": true,
+      "force_col_wise": true,
+      "learning_rate": 0.07,
+      "n_estimators": 45,
+      "n_jobs": 1,
+      "num_leaves": 15,
+      "random_state": 712,
+      "verbosity": -1
+    },
+    "tuned_lightgbm": {
+      "bagging_fraction": 0.776870723318501,
+      "bagging_freq": 1,
+      "deterministic": true,
+      "feature_fraction": 0.9445346434159257,
+      "force_col_wise": true,
+      "learning_rate": 0.08999047800179656,
+      "max_depth": 7,
+      "min_child_samples": 13,
+      "n_estimators": 71,
+      "n_jobs": 1,
+      "num_leaves": 14,
+      "random_state": 712,
+      "reg_alpha": 0.005412764468235927,
+      "reg_lambda": 0.0066670662817455,
+      "verbosity": -1
+    },
+    "xgboost": {
+      "learning_rate": 0.07,
+      "max_depth": 5,
+      "n_estimators": 45,
+      "n_jobs": 1,
+      "random_state": 712,
+      "tree_method": "hist",
+      "verbosity": 0
+    }
+  },
+  "policy": {
+    "default": "tuned_lightgbm",
+    "intermittent": "naive",
+    "lumpy": "naive",
+    "smooth": "xgboost"
+  },
+  "study": "56f3b170f01e7379c42434b42f38e8b8a6fb2baac45b1030b7d957fe9b7731c0",
+  "validation": {
+    "croston": {
+      "forecast_bias": -0.027331652528297137,
+      "mae": 1.7374903253615748,
+      "mase": 0.850189464893735,
+      "n": 2016,
+      "rmse": 2.6768966359362865,
+      "rmsse": 0.7125947944170216,
+      "undefined_series": 0,
+      "wape": 0.4386151384834629
+    },
+    "lightgbm": {
+      "forecast_bias": 0.0557508076167069,
+      "mae": 1.7222496464612242,
+      "mase": 0.8985425186994296,
+      "n": 2016,
+      "rmse": 2.5769733969163418,
+      "rmsse": 0.6923585427746407,
+      "undefined_series": 0,
+      "wape": 0.434767754478566
+    },
+    "moving_average": {
+      "forecast_bias": 0.006448412698412708,
+      "mae": 1.7174744897959184,
+      "mase": 0.8402605391704926,
+      "n": 2016,
+      "rmse": 2.675974269990426,
+      "rmsse": 0.7126183196333415,
+      "undefined_series": 0,
+      "wape": 0.4335623054631319
+    },
+    "naive": {
+      "forecast_bias": -0.37797619047619047,
+      "mae": 1.8779761904761905,
+      "mase": 0.8684292858915037,
+      "n": 2016,
+      "rmse": 3.136605434349952,
+      "rmsse": 0.8352893391628403,
+      "undefined_series": 0,
+      "wape": 0.4740796393688956
+    },
+    "sba": {
+      "forecast_bias": -0.22403054609235867,
+      "mae": 1.725914327955429,
+      "mase": 0.8408096215626879,
+      "n": 2016,
+      "rmse": 2.6962120115453136,
+      "rmsse": 0.7156936568929106,
+      "undefined_series": 0,
+      "wape": 0.43569287317282057
+    },
+    "seasonal_naive": {
+      "forecast_bias": 0.006944444444444444,
+      "mae": 2.1378968253968256,
+      "mase": 1.011364284579945,
+      "n": 2016,
+      "rmse": 3.6170890690351176,
+      "rmsse": 0.958472792500891,
+      "undefined_series": 0,
+      "wape": 0.5396944653143
+    },
+    "tsb": {
+      "forecast_bias": -0.049167661039855724,
+      "mae": 1.7264894011853746,
+      "mase": 0.8521382301374577,
+      "n": 2016,
+      "rmse": 2.6850970891749526,
+      "rmsse": 0.7139068687209557,
+      "undefined_series": 0,
+      "wape": 0.43583804567865203
+    },
+    "tuned_lightgbm": {
+      "forecast_bias": 0.10518654909148627,
+      "mae": 1.6956671789169497,
+      "mase": 0.8503854990142187,
+      "n": 2016,
+      "rmse": 2.5769608130754116,
+      "rmsse": 0.6914170903024074,
+      "undefined_series": 0,
+      "wape": 0.42805722923823825
+    },
+    "weekday_mean": {
+      "forecast_bias": 0.006448412698412698,
+      "mae": 1.8122519841269842,
+      "mase": 0.8717149533116859,
+      "n": 2016,
+      "rmse": 2.864521103220161,
+      "rmsse": 0.7710172209598882,
+      "undefined_series": 0,
+      "wape": 0.45748810418231906
+    },
+    "xgboost": {
+      "forecast_bias": 0.048653761989304,
+      "mae": 1.7092421272740004,
+      "mase": 0.8926513198568379,
+      "n": 2016,
+      "rmse": 2.5799068666800125,
+      "rmsse": 0.6950349053607393,
+      "undefined_series": 0,
+      "wape": 0.43148411327127284
+    }
+  }
+}

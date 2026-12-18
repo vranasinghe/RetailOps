@@ -1,0 +1,93 @@
+{
+  "uid": "ops-data",
+  "title": "Data quality",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Dataset Age Seconds",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "retailops"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "retailops_dataset_age_seconds"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Missing Rows",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "retailops"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "retailops_missing_rows"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Pending Rows",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "retailops"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "retailops_pending_rows"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Missing Sales Ratio",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "retailops"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "retailops_missing_sales_ratio"
+        }
+      ]
+    }
+  ]
+}

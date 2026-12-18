@@ -28,6 +28,6 @@ Settings use the `RETAILOPS_` prefix. `.env.example` contains names and empty pa
 
 Compose publishes the API, web, and Grafana on `127.0.0.1` only. PostgreSQL, MinIO, MLflow, Prefect, and Prometheus have no host port. Containers that were built run as uid 10001 or as `node`.
 
-## Accepted weaknesses
+## Release blockers
 
-The Phase 09 scans found unpatched packages. They are listed in `docs/LIMITATIONS.md` and were not cleared in this phase. There is no external identity provider, no audit-log shipping, and no backup encryption job.
+See the [Phase 15 assessment](security/SECURITY_ASSESSMENT.md). A small encrypted backup drill is documented in [Phase 16](milestones/PHASE_16_REPORT.md). External identity federation, audit-log shipping and sustained off-site recovery remain open.

@@ -1,0 +1,101 @@
+[
+  {
+    "metadata": {
+      "run_0": "0a82f03d86bc43d39115555a1bc0b2eb",
+      "run_1": "d40de2ca63f34adfb8c5ad498d27684d"
+    },
+    "number": 0,
+    "params": {
+      "bagging_fraction": 0.9893764552823854,
+      "feature_fraction": 0.9625267877562154,
+      "learning_rate": 0.09326686139333243,
+      "max_depth": 8,
+      "min_child_samples": 5,
+      "n_estimators": 30,
+      "num_leaves": 10,
+      "reg_alpha": 0.028532540615139008,
+      "reg_lambda": 0.029233794104495944
+    },
+    "state": "COMPLETE",
+    "value": 1.6951207790595255
+  },
+  {
+    "metadata": {
+      "run_0": "f00b3130b8c54114a3360c095b7fabc1",
+      "run_1": "ca4ea4771334413781de62efd30bcbd8"
+    },
+    "number": 1,
+    "params": {
+      "bagging_fraction": 0.824706927747455,
+      "feature_fraction": 0.6955453986853196,
+      "learning_rate": 0.044954104077921685,
+      "max_depth": 8,
+      "min_child_samples": 48,
+      "n_estimators": 41,
+      "num_leaves": 22,
+      "reg_alpha": 0.0838318275572608,
+      "reg_lambda": 0.15133784496153674
+    },
+    "state": "COMPLETE",
+    "value": 1.8214838881780564
+  },
+  {
+    "metadata": {
+      "run_0": "8d576466164b4253a3618f58c1216f45"
+    },
+    "number": 2,
+    "params": {
+      "bagging_fraction": 0.6963610249117483,
+      "feature_fraction": 0.6980428195356861,
+      "learning_rate": 0.02021469431723043,
+      "max_depth": 4,
+      "min_child_samples": 18,
+      "n_estimators": 33,
+      "num_leaves": 14,
+      "reg_alpha": 0.06434950420669418,
+      "reg_lambda": 0.015534580421597076
+    },
+    "state": "PRUNED",
+    "value": 2.412845613966861
+  },
+  {
+    "metadata": {
+      "run_0": "bd00e7dce693497ea062db664ae43d91",
+      "run_1": "5f8e0d50123c4be49af38670f3d5c7e4"
+    },
+    "number": 3,
+    "params": {
+      "bagging_fraction": 0.8873348511377922,
+      "feature_fraction": 0.9461365721742558,
+      "learning_rate": 0.10215986660747602,
+      "max_depth": 8,
+      "min_child_samples": 15,
+      "n_estimators": 28,
+      "num_leaves": 9,
+      "reg_alpha": 0.4131286995446411,
+      "reg_lambda": 1.2174579133892336
+    },
+    "state": "COMPLETE",
+    "value": 1.696639004326554
+  },
+  {
+    "metadata": {
+      "run_0": "28f5e656e2eb4290af605fdf1d8a6e59",
+      "run_1": "5873fbde7f7448e39b5a985482e9a55e"
+    },
+    "number": 4,
+    "params": {
+      "bagging_fraction": 0.776870723318501,
+      "feature_fraction": 0.9445346434159257,
+      "learning_rate": 0.08999047800179656,
+      "max_depth": 7,
+      "min_child_samples": 13,
+      "n_estimators": 71,
+      "num_leaves": 14,
+      "reg_alpha": 0.005412764468235927,
+      "reg_lambda": 0.0066670662817455
+    },
+    "state": "COMPLETE",
+    "value": 1.6528347281502311
+  }
+]

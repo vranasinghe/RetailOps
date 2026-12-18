@@ -15,7 +15,7 @@ The application table is SQLite at `data/pipelines/runs.sqlite` unless `RETAILOP
 | P05 | `p05-evaluation` | Applies `configs/registry/acceptance.yaml` to the metrics file. A failed gate fails the task. Aliases are not moved. |
 | P06 | `p06-forecast` | Loads the checked champion and scores one origin with `generate_forecast`. Aliases are not moved. |
 | P07 | `p07-monitoring` | Builds an Evidently drift report for the released rows and stores it. It does not request retraining or move an alias. |
-| P08 | `p08-retraining` | Requires a request id, re-checks the dataset, and rebuilds the feature summary. Deployment is not invoked and approval is not requested. A second start while one row is `running` returns that row. |
+| P08 | `p08-retraining` | Requires a request id and a tracking store. Re-checks the dataset, trains every family, registers each version, and gates the selected one against the champion. A passing candidate becomes the challenger and waits for approval. Deployment is not invoked. A second start while one row is `running` returns that row. |
 | P09 | `p09-deployment` | Reads the approval table. A missing or unapproved version fails. An approved version still fails because this flow does not activate a model. Activation is the administrator API. The flow does not move the champion alias. |
 
 Timeouts on the flows are the architecture budgets: 30 minutes for P01–P03, 2 hours for P04–P05, 30 minutes for P06, 20 minutes for P07, 3 hours for P08, and 10 minutes for P09.

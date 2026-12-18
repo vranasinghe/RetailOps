@@ -1,0 +1,55 @@
+groups:
+- name: operations
+  rules:
+  - alert: ServiceDown
+    expr: up{job='retailops'} == 0 or absent(up{job='retailops'})
+    for: 2m
+    labels:
+      severity: warning
+  - alert: ApiErrors
+    expr: sum(rate(retailops_http_requests_total{status_class="5xx"}[5m])) / sum(rate(retailops_http_requests_total[5m]))
+      > 0.05
+    for: 2m
+    labels:
+      severity: warning
+  - alert: SlowAPI
+    expr: histogram_quantile(0.95,sum by(le)(rate(retailops_http_request_duration_seconds_bucket[5m])))
+      > 2
+    for: 2m
+    labels:
+      severity: warning
+  - alert: DatabaseUnavailable
+    expr: retailops_db_up == 0
+    for: 2m
+    labels:
+      severity: warning
+  - alert: StaleData
+    expr: retailops_dataset_age_seconds > 86400
+    for: 2m
+    labels:
+      severity: warning
+  - alert: WorkflowFailures
+    expr: delta(retailops_failed_runs[15m]) >= 3
+    for: 2m
+    labels:
+      severity: warning
+  - alert: ArtifactFailure
+    expr: increase(retailops_model_load_failures_total[10m]) > 0
+    for: 2m
+    labels:
+      severity: warning
+  - alert: Drift
+    expr: retailops_drift_ratio > 0.5
+    for: 2m
+    labels:
+      severity: warning
+  - alert: BackupOverdue
+    expr: time() - retailops_backup_timestamp_seconds > 90000 or absent(retailops_backup_timestamp_seconds)
+    for: 2m
+    labels:
+      severity: warning
+  - alert: DiskFull
+    expr: retailops_disk_used_ratio > 0.9
+    for: 2m
+    labels:
+      severity: warning

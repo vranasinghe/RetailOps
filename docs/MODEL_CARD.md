@@ -1,4 +1,16 @@
-# Model card
+# Model cards
+
+## Seasonal naive v1 - interactive replay
+
+Use only for teaching and regression tests. Each product-store forecast repeats the final seven pre-origin observations for four weeks. Synthetic generator seed 19, origin 2023-01-27, available history 392 days and withheld future 28 days. The chart displays the last 28 days of history by default.
+
+For each lead, compute absolute errors over ten earlier non-overlapping 28-day targets beginning at zero-based offsets 112, 140 and so on through 364. The ninth smallest of ten errors is the nominal 80% split-conformal radius. Clip the lower endpoint at zero. Time dependence, seasonality and small calibration samples limit the interpretation. These are marginal illustrative intervals with no simultaneous or production coverage guarantee. The evaluation rows never enter a forecast or radius. Regenerate with python -m scripts.portfolio19 using PYTHONPATH=apps/api. Test using tests/test_phase19.py.
+
+## Phase 12 - offline policy
+
+Run python -m ml.forecasting.phase12.benchmark with its default synthetic configuration in a fresh checkout. Review the [method](ml/FORECASTING_METHODOLOGY.md), [decision](reports/phase12_synthetic/decision.json) and [results](reports/phase12_synthetic/metrics.json). The frozen run selected tuned LightGBM overall. Its policy had MAE 1.736 units and WAPE 41.47% across 672 observations. Do not use it as evidence of a live alias or real-world accuracy.
+
+## Phase 04 - historical smoke registry snapshot
 
 **Date:** 2026-11-30  
 **Model:** `retailops-demand` version 3  

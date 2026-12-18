@@ -1,0 +1,29 @@
+seed: 712
+stride: 7
+trials: 5
+timeout_seconds: 180
+max_training_rows: 2000000
+lightgbm:
+  n_estimators: 45
+  learning_rate: 0.07
+  num_leaves: 15
+  deterministic: true
+  force_col_wise: true
+  verbosity: -1
+  bagging_freq: 1
+xgboost:
+  n_estimators: 45
+  max_depth: 5
+  learning_rate: 0.07
+  tree_method: hist
+  verbosity: 0
+search:
+  learning_rate: {type: float, low: 0.02, high: 0.2, log: true}
+  num_leaves: {type: int, low: 8, high: 32}
+  max_depth: {type: int, low: 4, high: 8}
+  n_estimators: {type: int, low: 25, high: 90}
+  min_child_samples: {type: int, low: 5, high: 50}
+  feature_fraction: {type: float, low: 0.65, high: 1.0}
+  bagging_fraction: {type: float, low: 0.65, high: 1.0}
+  reg_alpha: {type: float, low: 0.001, high: 2.0, log: true}
+  reg_lambda: {type: float, low: 0.001, high: 2.0, log: true}

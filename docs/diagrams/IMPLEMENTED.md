@@ -57,7 +57,7 @@ flowchart TB
     end
 ```
 
-MinIO does not receive MLflow artifacts. MLflow uses the `mlflow-artifacts` volume.
+Base Compose uses a local artifact volume. The isolated Phase 16 VM overlay proxies artifacts through MLflow to a project-specific versioned bucket.
 
 ## 3. Backend components
 
@@ -107,7 +107,7 @@ flowchart LR
     holdout --> refit["Refit the selected model"]
 ```
 
-Candidates that run: naive, seasonal naive, LightGBM, XGBoost. Optuna is not implemented.
+Candidates that run: naive, seasonal naive, LightGBM, XGBoost. Phase 12 also ran a separate offline Optuna experiment.
 
 ## 7. Model registry workflow
 
@@ -121,7 +121,7 @@ flowchart LR
     human -->|reject| stay["champion unchanged"]
 ```
 
-Stage-transition APIs are not called. On this workspace, version 3 is `champion`.
+Stage-transition APIs are not called. The active version depends on the configured registry.
 
 ## 8. Model deployment workflow
 
@@ -152,8 +152,11 @@ flowchart LR
 flowchart LR
     drift["Two consecutive drift windows"] --> request["Retrain request"]
     request --> cooldown["24-hour cooldown and one active run"]
-    cooldown --> p08["p08-retraining\nrebuilds features"]
-    p08 --> hold["Does not call approve\nchampion stays"]
+    cooldown --> p08["p08-retraining\ntrains and registers"]
+    p08 --> gates["Gates against\nthe champion"]
+    gates -->|pass| challenger["Challenger alias\npending approval"]
+    gates -->|fail| rejected["Rejected"]
+    challenger --> hold["Does not call approve\nchampion stays"]
 ```
 
 ## 11. Model rollback workflow
@@ -185,7 +188,7 @@ sequenceDiagram
     API-->>Browser: 200 or 403
 ```
 
-When `RETAILOPS_DEMO_MODE` is true, `POST /api/v1/auth/demo` creates a session for `visitor`. Other POST routes return `demo_read_only` before the role check.
+When `RETAILOPS_DEMO_MODE` is true, `POST /api/v1/auth/demo` creates a session for `visitor`. Login, demo login and logout remain available. Other writes return `demo_read_only`.
 
 ## 14. Forecast generation sequence
 
@@ -221,3 +224,24 @@ flowchart TB
 ```
 
 Volumes: `postgres-data`, `mlflow-artifacts`, `minio-data`, `prefect-data`, `prometheus-data`, `grafana-data`.
+
+## 16. Current evidence and service boundaries
+
+```mermaid
+flowchart LR
+  fixture[Seeded synthetic panel] --> replay[Static sales replay]
+  simulator[Matched simulation paths] --> impact[Static impact report]
+  replay --> console[Next.js]
+  impact --> console
+  console --> api[FastAPI]
+  api --> queue[(Forecast tasks)]
+  queue --> worker[Worker]
+  worker --> registry[Verified MLflow model]
+  registry --> bucket[VM overlay private S3]
+  api --> reports[(Monitoring reports)]
+  prom[Prometheus] --> api
+  prom --> alert[Alertmanager]
+  grafana[Grafana] --> prom
+```
+
+The API and optional workers must be configured against the same stores. Public alert delivery is disabled.

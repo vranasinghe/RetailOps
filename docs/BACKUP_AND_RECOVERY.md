@@ -13,12 +13,8 @@
 | Monitoring reports | `RETAILOPS_MONITORING_DB` | Not a Compose volume |
 | Prefect | Local server database when started | `postgres-data` database `prefect`, volume `prefect-data` |
 
-## What was not built
+## Recovery procedures
 
-No scheduled backup, no restore drill, and no object-lock policy. Phase 09 left volume `retailops_postgres-data` after `docker compose down` without `-v`. Deleting that volume was not authorized.
+For the isolated VM overlay use [encrypted backups and restoration](operations/BACKUP_AND_RESTORE.md) and the [incident checklist](operations/DISASTER_RECOVERY_RUNBOOK.md). The Phase 16 synthetic restore succeeded on a cached local host. Scheduling, off-site storage and large-data recovery still require verification.
 
-## Operator copy
-
-Stop the writers first. Copy the SQLite files and the MLflow artifact directory, or dump the PostgreSQL databases with `pg_dump` from inside the postgres container. Restore by replacing those files or loading the dump into an empty database and running `alembic upgrade head` only when the dump is behind the migration head. Do not restore over a tracking database and then run `publish` if the goal is to keep champion version 3.
-
-A copied file is a backup only after you have opened it and read a row. That check was not automated here.
+For a file-backed workstation, stop all writers and take a consistent private copy of the database including any SQLite journals, catalog and artifact directories. Restore into a separate directory. Verify schema, record counts, digests and a known prediction before changing service configuration. Do not republish as a recovery step.

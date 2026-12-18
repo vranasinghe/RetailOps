@@ -1,10 +1,11 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useIsFetching } from "@tanstack/react-query";
 import { z } from "zod";
 import {
   Activity,
   Boxes,
+  ChartNoAxesCombined,
   ChartLine,
   Database,
   FlaskConical,
@@ -29,6 +30,7 @@ const NAV = [
   { href: "/", label: "Overview", icon: LayoutDashboard },
   { href: "/forecasts", label: "Demand Forecasts", icon: ChartLine },
   { href: "/inventory", label: "Inventory Intelligence", icon: Boxes },
+  { href: "/impact", label: "Business Impact", icon: ChartNoAxesCombined },
   { href: "/data", label: "Data Management", icon: Database },
   { href: "/pipelines", label: "ML Pipelines", icon: Workflow },
   { href: "/experiments", label: "Experiments", icon: FlaskConical },
@@ -94,6 +96,10 @@ export function Shell({ user, children }: { user: SessionUser; children: React.R
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const demo = useDemoMode();
+  const client = useQueryClient();
+  const fetching = useIsFetching();
+  const [checked, setChecked] = useState("");
+  const path = usePathname();
 
   async function logout() {
     await api("/api/v1/auth/logout", { method: "POST" });
@@ -112,7 +118,7 @@ export function Shell({ user, children }: { user: SessionUser; children: React.R
         </nav>
       </aside>
       <div className="min-w-0">
-        <header className="flex items-center justify-between border-b border-line bg-surface px-4 py-3 md:px-8">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-4 py-3 md:px-8">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -125,9 +131,19 @@ export function Shell({ user, children }: { user: SessionUser; children: React.R
               <span className="sr-only">{open ? "Close navigation" : "Open navigation"}</span>
             </button>
             <p className="text-sm text-slate">
-              {user.username} · {user.role}
+              {user.username}<span className="hidden sm:inline"> · {user.role}</span>
             </p>
           </div>
+          {path !== "/impact" && <div className="ml-auto flex items-center gap-2 text-xs text-slate">
+            <span className="hidden md:inline" role="status">{checked}</span>
+            <Button tone="quiet" disabled={fetching > 0} onClick={async () => {
+              setChecked("Refreshing");
+              try {
+                await client.refetchQueries({ type: "active", predicate: q => !q.isDisabled() }, { throwOnError: true });
+                setChecked("API refreshed " + new Date().toLocaleTimeString());
+              } catch { setChecked("Refresh incomplete"); }
+            }}>Refresh</Button>
+          </div>}
           <Button tone="quiet" onClick={() => void logout()}>
             <LogOut size={16} aria-hidden="true" />
             <span className="ml-2">Sign out</span>
