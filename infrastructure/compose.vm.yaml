@@ -1,0 +1,61 @@
+networks:
+  retailops:
+    name: ${COMPOSE_PROJECT_NAME:?}-private
+    internal: true
+volumes:
+  app-data:
+services:
+  migrate:
+    image: retailops-api:p16
+  api:
+    image: retailops-api:p16
+    mem_limit: 2g
+    volumes: !override
+      - app-data:/opt/retailops/data
+      - ../configs:/opt/retailops/configs:ro
+    stop_grace_period: 45s
+    environment:
+      RETAILOPS_MLFLOW_TRACKING_URI: http://mlflow:5000
+  web:
+    image: retailops-web:phase15
+  minio:
+    image: bitnamilegacy/minio@sha256:451fe6858cb770cc9d0e77ba811ce287420f781c7c1b806a386f6896471a349c
+    entrypoint: ["minio"]
+    command: ["server","/bitnami/minio/data"]
+    volumes: !override
+      - minio-data:/bitnami/minio/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+  minio-init:
+    image: bitnamilegacy/minio@sha256:451fe6858cb770cc9d0e77ba811ce287420f781c7c1b806a386f6896471a349c
+    environment:
+      MC_CONFIG_DIR: /tmp/mc
+      KEY: ${STORE_KEY:?}
+      SECRET: ${STORE_SECRET:?}
+      BUCKET: ${COMPOSE_PROJECT_NAME}-models
+    command:
+      - |
+        set -eu
+        mc alias set store http://minio:9000 "$$RETAILOPS_MINIO_ROOT_USER" "$$RETAILOPS_MINIO_ROOT_PASSWORD"
+        mc mb --ignore-existing store/$$BUCKET
+        mc anonymous set none store/$$BUCKET
+        mc version enable store/$$BUCKET
+        mc ilm rule ls store/$$BUCKET | grep -q 90 || mc ilm rule add --noncurrent-expire-days 90 store/$$BUCKET
+        echo '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["s3:GetBucketLocation","s3:ListBucket","s3:GetObject","s3:PutObject","s3:AbortMultipartUpload"],"Resource":["arn:aws:s3:::'$$BUCKET'","arn:aws:s3:::'$$BUCKET'/*"]}]}' >/tmp/model.json
+        mc admin policy create store model /tmp/model.json
+        mc admin user add store "$$KEY" "$$SECRET" >/dev/null
+        mc admin policy attach store model --user "$$KEY" || mc admin user info store "$$KEY" | grep -w model
+  mlflow:
+    image: retailops-mlflow:p16
+    mem_limit: 2g
+    environment:
+      MLFLOW_BACKEND_STORE_URI: postgresql+psycopg://retailops:${RETAILOPS_POSTGRES_PASSWORD}@postgres:5432/mlflow
+      AWS_ACCESS_KEY_ID: ${STORE_KEY:?}
+      AWS_SECRET_ACCESS_KEY: ${STORE_SECRET:?}
+      AWS_DEFAULT_REGION: us-east-1
+      MLFLOW_S3_ENDPOINT_URL: http://minio:9000
+      BUCKET: ${COMPOSE_PROJECT_NAME}-models
+    depends_on:
+      minio-init:
+        condition: service_completed_successfully
+    command: [mlflow, server, --host, 0.0.0.0, --workers, "1", --allowed-hosts, "mlflow:5000,localhost:5000,127.0.0.1:5000", --serve-artifacts, --artifacts-destination, "s3://${COMPOSE_PROJECT_NAME}-models/"]
