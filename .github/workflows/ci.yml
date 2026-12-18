@@ -95,6 +95,29 @@ jobs:
           uv run --frozen pytest -q tests/test_phase12.py::test_checksum_rejects_changes tests/test_phase15.py
           uv run --frozen python scripts/check_phase11_fixture.py
 
+  capacity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PYTHONPATH: apps/api
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0d8abe699bfb85fec6de9f7adb5ae17292296ff
+        with:
+          version: "0.10.8"
+          python-version: "3.12"
+      - run: uv sync --frozen --all-groups
+      - run: uv run --frozen python -m scripts.load_phase14 capacity.json --accounts 10 --groups 10 --rounds 20
+      - run: uv run --frozen python scripts/check_phase14.py --require-ten capacity.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: ten-client-capacity
+          path: capacity.json
+          retention-days: 7
+
   security:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -116,9 +139,17 @@ jobs:
       - if: always()
         run: uvx semgrep==1.190.0 scan --metrics off --error --config p/python --config p/owasp-top-ten apps/api/app apps/web/src ml pipelines scripts
       - if: always()
-        run: npm audit --audit-level=high
+        run: npm audit --audit-level=high --json > ../../npm-audit.json
         working-directory: apps/web
       - if: always()
         run: |
           uv sync --frozen --all-groups
-          uvx pip-audit==2.10.1 --path .venv/lib/python3.12/site-packages --progress-spinner off
+          uvx pip-audit==2.10.1 --path .venv/lib/python3.12/site-packages --progress-spinner off --format json --output pip-audit.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: dependency-audits
+          path: |
+            npm-audit.json
+            pip-audit.json
+          retention-days: 7

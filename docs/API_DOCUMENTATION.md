@@ -2,6 +2,8 @@
 
 Use [/docs](http://127.0.0.1:8000/docs) or [/openapi.json](http://127.0.0.1:8000/openapi.json) on the local server. The [checked-in contract](api/openapi.json) describes 46 operations and their parameters, request bodies, security and media types. Some responses use open dictionaries. Consumers should tolerate additional fields.
 
+For POST /api/v1/forecast-series, refresh=true always runs prediction. A process can reuse prepared features for the same dataset, origin, selectors, horizons, feature pipeline and model version. The response cached flag describes result reuse only. Publish a new dataset version when changing source data. Ambiguous Origin, Content-Type or X-CSRF-Token headers and conflicting request framing return HTTP 400.
+
 ## One complete read-only session
 
 Start the migrated demo in [README](../README.md). Use one PowerShell session so the HttpOnly cookie stays in memory.

@@ -1,4 +1,4 @@
-FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 RUN pip install --no-cache-dir "boto3==1.40.70" "mlflow==3.18.0" "psycopg[binary]==3.3.9" \
     && useradd --uid 10001 --create-home --shell /usr/sbin/nologin mlflow \

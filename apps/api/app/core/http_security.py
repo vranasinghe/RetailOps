@@ -39,7 +39,14 @@ class HttpSecurity:
             )(scope, receive, secured)
 
         headers = Headers(scope=scope)
+        # Reject ambiguous framing or security decisions before reading a request body.
+        if any(
+            len(headers.getlist(name)) > 1 for name in ("origin", "content-type", "x-csrf-token")
+        ):
+            return await reject(400, "ambiguous_headers")
         size = headers.get("content-length")
+        if size is not None and "transfer-encoding" in headers:
+            return await reject(400, "invalid_length")
         limit = self.settings.max_body_bytes
         if size is not None:
             if not re.fullmatch("[0-9]{1,16}", size) or len(headers.getlist("content-length")) != 1:
@@ -49,7 +56,7 @@ class HttpSecurity:
         if scope["method"] in {"POST", "PUT", "PATCH", "DELETE"}:
             origin = headers.get("origin")
             if (
-                origin
+                origin is not None
                 and (self.settings.secure or self.settings.allowed_origins)
                 and origin not in self.settings.allowed_origins
             ):

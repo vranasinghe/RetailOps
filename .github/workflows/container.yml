@@ -21,6 +21,17 @@ jobs:
         run: |
           docker compose -f infrastructure/compose.yaml --profile '*' config --quiet
           docker compose -f infrastructure/compose.yaml -f infrastructure/compose.forecast.yaml --profile core config --quiet
+  runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: docker build -f infrastructure/docker/api.Dockerfile -t retailops-api:remediation .
+      - run: docker build -f infrastructure/docker/web.Dockerfile -t retailops-web:remediation apps/web
+      - run: docker build -f infrastructure/docker/postgres.Dockerfile -t retailops-postgres:remediation .
+      - run: python3 scripts/smoke_staging.py
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -30,6 +41,7 @@ jobs:
         include:
           - { name: api, file: infrastructure/docker/api.Dockerfile, context: "." }
           - { name: web, file: infrastructure/docker/web.Dockerfile, context: apps/web }
+          - { name: postgres, file: infrastructure/docker/postgres.Dockerfile, context: "." }
           - { name: mlflow, file: infrastructure/mlflow/Dockerfile, context: "." }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -40,15 +52,16 @@ jobs:
         run: |
           docker build -f ${{ matrix.file }} -t retailops-${{ matrix.name }}:ci ${{ matrix.context }}
           image=retailops-${{ matrix.name }}:ci
-          case "$(docker inspect -f '{{.Config.User}}' "$image")" in node|10001) ;; *) exit 1 ;; esac
+          case "$(docker inspect -f '{{.Config.User}}' "$image")" in node|10001|70) ;; *) exit 1 ;; esac
           docker inspect -f '{{.Id}}' "$image" > image-id.txt
           ./trivy image --format cyclonedx -o sbom.json "$image"
-          ./trivy image --scanners vuln --severity CRITICAL,HIGH --exit-code 1 "$image"
+          ./trivy image --scanners vuln --severity CRITICAL,HIGH --format json --output findings.json --exit-code 1 "$image"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
           name: inventory-${{ matrix.name }}
           path: |
+            findings.json
             sbom.json
             image-id.txt
           retention-days: 7

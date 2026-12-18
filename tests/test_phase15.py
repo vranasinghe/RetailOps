@@ -148,3 +148,26 @@ def test_pipeline_log_projection(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     _login(client, "mia", "engineer-pass-ok")
     operator = client.get(path)
     assert "private-value" not in operator.text and "normal line" in operator.text
+
+
+@pytest.mark.parametrize("header", ["origin", "content-type", "x-csrf-token"])
+def test_ambiguous_mutation_headers(tmp_path: Path, header: str) -> None:
+    client = _app(tmp_path)
+    response = client.post(
+        "/api/v1/auth/login", headers=[(header, "one"), (header, "two")], json={}
+    )
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "ambiguous_headers"
+
+
+def test_release_gates_remain_blocking() -> None:
+    workflows = Path(".github/workflows")
+    ci = (workflows / "ci.yml").read_text()
+    container = (workflows / "container.yml").read_text()
+    stage = (workflows / "staging.yml").read_text()
+    assert "--require-ten" in ci and "pip-audit==" in ci and "--ignore-vuln" not in ci
+    for source in (container, stage):
+        assert "--exit-code 1" in source and "--ignore-unfixed" not in source
+        assert "python3 scripts/smoke_staging.py" in source
+    assert stage.index("--exit-code 1") < stage.index("scripts/smoke_staging.py")
+    assert '--commit "$GITHUB_SHA"' in stage

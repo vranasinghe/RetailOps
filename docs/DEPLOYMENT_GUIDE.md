@@ -1,5 +1,7 @@
 # Deployment guide
 
+For the private CI rehearsal with a restricted database role, follow the [remediation report](reports/RELEASE_REMEDIATION.md). This profile is disposable and has no published ports.
+
 For isolated object storage use [Phase 16 staging](deployment/LOCAL_DEPLOYMENT.md). See the [cloud plan](deployment/CLOUD_DEPLOYMENT.md) and [current operations guide](operations/PHASE_17.md). The base Compose instructions below cover the earlier workstation profile.
 
 **Date:** 2026-11-30  
