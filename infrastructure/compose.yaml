@@ -52,7 +52,7 @@ services:
     environment:
       PYTHONPATH: /opt/retailops/apps/api:/opt/retailops
       RETAILOPS_APP_DATABASE_URL: postgresql+psycopg://retailops:${RETAILOPS_POSTGRES_PASSWORD}@postgres:5432/retailops
-    command: ["uv", "run", "alembic", "-c", "alembic.ini", "upgrade", "head"]
+    command: ["alembic", "-c", "alembic.ini", "upgrade", "head"]
     depends_on:
       postgres:
         condition: service_healthy
@@ -205,7 +205,7 @@ services:
     profiles: ["training"]
     environment:
       PREFECT_API_URL: http://prefect:4200/api
-    command: ["uv", "run", "prefect", "worker", "start", "--pool", "retailops", "--type", "process"]
+    command: ["prefect", "worker", "start", "--pool", "retailops", "--type", "process"]
     depends_on:
       prefect:
         condition: service_healthy

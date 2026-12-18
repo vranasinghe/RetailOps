@@ -59,7 +59,7 @@ def test_roles_and_limits(tmp_path: Path) -> None:
     client = _app(tmp_path, MemoryRegistry())
     cast(FastAPI, client.app).state.write_limit = WriteLimit(1)
     token = _login(client, "bea", "analyst-pass-ok")
-    assert client.get("/pipelines/runs/unknown/logs").status_code == 403
+    assert client.get("/api/v1/users").status_code == 403
     assert (
         client.post(
             "/api/v1/deployments", json={"version": "1"}, headers={"x-csrf-token": token}
@@ -121,3 +121,30 @@ def test_ci_trust_boundary() -> None:
             assert re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", action)
         if "environment:" in source:
             assert "workflow_dispatch" in source and "refs/heads/main" in source
+
+
+def test_pipeline_log_projection(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from pipelines.store import PipelineStore
+
+    from app.api import pipelines
+
+    client = _app(tmp_path)
+    store = PipelineStore(tmp_path / "runs.sqlite")
+    try:
+        row, _ = store.begin("example", "test", 1, single_flight=False)
+    finally:
+        store.close()
+    monkeypatch.setattr(
+        pipelines,
+        "read_flow_logs",
+        lambda _: [{"message": "token=private-value"}, {"message": "normal line"}],
+    )
+    _login(client, "vic", "viewer-pass-ok")
+    path = f"/pipelines/runs/{row.id}/logs"
+    viewer = client.get(path)
+    assert viewer.status_code == 200 and "example" in viewer.text
+    assert "private-value" not in viewer.text and "normal line" not in viewer.text
+    client.cookies.clear()
+    _login(client, "mia", "engineer-pass-ok")
+    operator = client.get(path)
+    assert "private-value" not in operator.text and "normal line" in operator.text

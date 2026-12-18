@@ -3,6 +3,7 @@
 import os
 import re
 from pathlib import Path
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pipelines.logs import read_flow_logs
@@ -10,6 +11,7 @@ from pipelines.store import PipelineRun, PipelineStore
 
 from app.api.deps import require_roles
 from app.core.config import Settings
+from app.db.tables import UserRow
 
 READ_ROLES = ("administrator", "ml_engineer", "business_analyst", "viewer")
 
@@ -49,10 +51,10 @@ def list_runs(request: Request) -> dict[str, object]:
     return {"runs": [_public(row) for row in rows]}
 
 
-@router.get(
-    "/runs/{run_id}/logs", dependencies=[Depends(require_roles("administrator", "ml_engineer"))]
-)
-def run_logs(run_id: str, request: Request) -> dict[str, object]:
+@router.get("/runs/{run_id}/logs")
+def run_logs(
+    run_id: str, request: Request, user: Annotated[UserRow, Depends(require_roles(*READ_ROLES))]
+) -> dict[str, object]:
     """Fetch Prefect logs for a finished or failed run."""
     settings = request.app.state.settings
     if not isinstance(settings, Settings):
@@ -71,7 +73,9 @@ def run_logs(run_id: str, request: Request) -> dict[str, object]:
         try:
             logs = read_flow_logs(row.prefect_flow_run_id)
             for line in logs:
-                if re.search(
+                if user.role not in {"administrator", "ml_engineer"}:
+                    line["message"] = f"{row.flow_name} / {row.id} / {row.status}"
+                elif re.search(
                     r"(?i)(password|secret|token|authorization|://[^/ ]+@|api[_-]?key)",
                     line.get("message", ""),
                 ):

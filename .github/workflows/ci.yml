@@ -31,6 +31,7 @@ jobs:
       - run: uv run --frozen mypy
       - run: uv lock --check && uv pip check
       - name: Unit and integration tests on synthetic inputs
+        if: ${{ !cancelled() }}
         run: uv run --frozen --with coverage coverage run --source=apps/api/app,ml -m pytest -q -m "not real_m5" --junitxml=tests.xml
       - if: always()
         run: uv run --frozen --with coverage coverage report
