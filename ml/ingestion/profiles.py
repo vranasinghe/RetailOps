@@ -24,6 +24,29 @@ SMOKE_ITEM_LIMIT = 15
 MVP_ITEM_LIMIT = 200
 
 
+# Changing how series are chosen changes this label, and so every dataset identity.
+SELECTION_VERSION = "sorted-item-id-v1"
+PROFILES = ("smoke", "mvp", "extended", "full")
+
+
+def profile_definition(profile: str) -> dict[str, object]:
+    """The selection rule for a profile, read at call time. It is part of dataset identity.
+
+    Items are chosen by sorted item_id among items present in every profile store.
+    No sales value is read, so holdout targets cannot change the selection.
+    """
+    if profile not in PROFILES:
+        raise ProfileSelectionError(profile, 0, 0)
+    stores = profile_stores(profile)
+    limits = {"smoke": SMOKE_ITEM_LIMIT, "mvp": MVP_ITEM_LIMIT}
+    return {
+        "name": profile,
+        "stores": list(stores) if stores is not None else None,
+        "item_limit": limits.get(profile),
+        "selection_version": SELECTION_VERSION,
+    }
+
+
 def profile_stores(profile: str) -> tuple[str, ...] | None:
     """Stores a profile reads. None means every store."""
     if profile == "smoke":

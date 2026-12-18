@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from ml.ingestion.access import verify_artifacts
 from ml.ingestion.catalog import IngestionReport
 from ml.ingestion.quality import TRAINABLE_OUTCOMES
 
@@ -29,7 +30,9 @@ def _trainable_path(data_root: Path, report: IngestionReport) -> Path:
 def load_training_frame(data_root: Path, report: IngestionReport) -> pd.DataFrame:
     """Load pre-holdout observations. Does not open the locked holdout file."""
     require_training_allowed(report)
-    frame = pd.read_parquet(_trainable_path(data_root, report))
+    path = _trainable_path(data_root, report)
+    verify_artifacts(data_root, report, only=[report.parquet_trainable])
+    frame = pd.read_parquet(path)
     if report.holdout_start is not None:
         holdout_start = pd.Timestamp(report.holdout_start)
         if pd.to_datetime(frame["date"]).max() >= holdout_start:

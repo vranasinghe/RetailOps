@@ -1,3 +1,4 @@
 """Code version recorded on every dataset version."""
 
-CODE_VERSION = "phase02.1"
+# phase02.2: staged publication, profile identity, development-only warnings.
+CODE_VERSION = "phase02.2"

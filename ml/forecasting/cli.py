@@ -24,7 +24,23 @@ def load_config(path: Path) -> dict[str, Any]:
     return loaded
 
 
-def resolve_report(data_root: Path, dataset_version: str | None) -> Any:
+class DatasetSourceError(ValueError):
+    """The config declares a dataset source the resolved version does not have."""
+
+
+def resolve_report(
+    data_root: Path, dataset_version: str | None, expected_source: str | None = None
+) -> Any:
+    """Return the catalog report for `dataset_version`, or the latest trainable one.
+
+    With `expected_source` (for example "m5:" in a real-data config) the version must be
+    pinned and its `source` must start with that prefix, so real training can never fall
+    back to the latest synthetic version.
+    """
+    if expected_source and not dataset_version:
+        raise DatasetSourceError(
+            f"config expects source {expected_source!r} but sets no dataset_version"
+        )
     catalog = DatasetCatalog(data_root / "catalog" / "datasets.sqlite")
     try:
         if dataset_version:
@@ -35,6 +51,11 @@ def resolve_report(data_root: Path, dataset_version: str | None) -> Any:
         catalog.close()
     if report is None:
         raise ValueError("no trainable dataset version is registered")
+    if expected_source and not str(report.source).startswith(expected_source):
+        raise DatasetSourceError(
+            f"dataset {report.dataset_version} has source {report.source!r}, "
+            f"not {expected_source!r}"
+        )
     return report
 
 
@@ -54,7 +75,9 @@ def main(argv: list[str] | None = None) -> int:
     config = with_tuning_overrides(
         load_config(args.config), enable=args.tune, n_trials=args.n_trials
     )
-    report = resolve_report(args.data_root, config.get("dataset_version"))
+    report = resolve_report(
+        args.data_root, config.get("dataset_version"), config.get("expected_source")
+    )
     history = load_training_frame(args.data_root, report)
     dataset = {
         "dataset_version": report.dataset_version,

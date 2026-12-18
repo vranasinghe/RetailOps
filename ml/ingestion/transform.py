@@ -55,6 +55,8 @@ class TransformResult:
     row_count_before_price_join: int = 0
     join_row_delta: int = 0
     unmapped_day_count: int = 0
+    duplicate_price_identical: int = 0
+    duplicate_price_conflicting: int = 0
 
 
 def day_columns(frame: pd.DataFrame) -> list[str]:
@@ -133,10 +135,21 @@ def transform_sales(
     if not bool((state == store_prefix).all()):
         reasons.append("store_state_mismatch")
 
-    price_keys = prices.duplicated(subset=["store_id", "item_id", "wm_yr_wk"])
+    price_key = ["store_id", "item_id", "wm_yr_wk"]
+    price_keys = prices.duplicated(subset=price_key)
     if bool(price_keys.any()):
+        # Identical rows and rows that disagree on the price are both refused; neither
+        # is dropped silently. The counts say which kind was found.
+        identical = int(prices.duplicated(subset=[*price_key, "sell_price"]).sum())
+        distinct = prices.drop_duplicates(subset=[*price_key, "sell_price"])
+        conflicting = int(distinct.duplicated(subset=price_key).sum())
         reasons.append("duplicate_price_key")
-        return TransformResult(frame=pd.DataFrame(columns=OBSERVATION_COLUMNS), reasons=reasons)
+        return TransformResult(
+            frame=pd.DataFrame(columns=OBSERVATION_COLUMNS),
+            reasons=reasons,
+            duplicate_price_identical=identical,
+            duplicate_price_conflicting=conflicting,
+        )
 
     before = len(joined)
     priced = joined.merge(
