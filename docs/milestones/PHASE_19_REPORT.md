@@ -27,7 +27,7 @@ The broad local Python run excluding real_m5 produced 399 passes, one skip, two 
 
 Combined statement coverage across local runs is indicative. API coverage reached 89%, overall API, ML and pipeline coverage 87%, and selected replenishment, deployment, model gates and registry logic 96% (27 missed of 648). Registry reached 92%. Remaining gaps include malformed inputs, search limits and concurrent alias changes. Local secret scanning found no high-confidence matches. Prior security findings remain open. npm warned about ESLint 9 support.
 
-Phase 12 synthetic holdout MAE was 1.736 and WAPE 41.47% across 672 points. Phase 18 simulation cost fell 36.95% against fixed ordering and 1.45% against the stronger probabilistic comparator across 2,376 runs. Surge cost rose 1.98% against the stronger comparator. No realized savings or M5 performance can be inferred.
+Phase 12 synthetic holdout MAE was 1.736 and WAPE 41.47% across 672 points. Within the 2,376-run Phase 18 study, normal-demand cost fell 36.95% against deterministic ordering and 1.45% against the stronger probabilistic comparator across 24 paired paths. Surge cost rose 1.98% against the stronger comparator. No realized savings or M5 performance can be inferred.
 
 ## Remaining work
 
