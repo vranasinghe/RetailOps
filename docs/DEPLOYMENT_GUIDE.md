@@ -1,5 +1,7 @@
 # Deployment guide
 
+For isolated object storage use [Phase 16 staging](deployment/LOCAL_DEPLOYMENT.md). See the [cloud plan](deployment/CLOUD_DEPLOYMENT.md) and [current operations guide](operations/PHASE_17.md). The base Compose instructions below cover the earlier workstation profile.
+
 **Date:** 2026-11-30  
 **Scope:** A workstation. No cloud account, image registry, or DNS change is required or performed.
 

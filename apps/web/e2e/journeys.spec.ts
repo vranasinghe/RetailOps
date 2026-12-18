@@ -1,3 +1,4 @@
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
 
 import { expect, test } from "@playwright/test";
@@ -6,6 +7,7 @@ const destinations = [
   "Overview",
   "Demand Forecasts",
   "Inventory Intelligence",
+  "Business Impact",
   "Data Management",
   "ML Pipelines",
   "Experiments",
@@ -17,7 +19,8 @@ const destinations = [
 
 test("keyboard sign-in reaches every destination", async ({ page }, testInfo) => {
   const width = testInfo.project.use.viewport?.width ?? 1280;
-  const shots = path.resolve(__dirname, "../../../docs/milestones");
+  const shots = testInfo.outputDir;
+  await mkdir(shots, { recursive: true });
 
   await page.goto("/login");
   await expect(page.locator("form")).toHaveAttribute("data-hydrated", "yes");

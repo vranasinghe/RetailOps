@@ -1,4 +1,5 @@
 "use client";
+import { SalesReplay } from "@/components/sales-replay";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { FormEvent, useState } from "react";
@@ -110,8 +111,11 @@ export default function ForecastsPage() {
     <>
       <PageTitle
         title="Demand Forecasts"
-        detail="Enter comma-separated IDs to narrow the batch. Leave all filters blank to include every available series."
+        detail="Explore a synthetic holdout or inspect a forecast job from the API."
       />
+      <SalesReplay />
+      <h2 className="mb-3 text-lg font-semibold">Live forecast jobs</h2>
+      <p className="mb-3 text-sm text-slate">Use comma-separated IDs. Blank filters include all available series.</p>
       <Surface>
         {demo.data?.demo_mode ? (
           <p className="text-sm leading-6 text-slate">
@@ -171,7 +175,7 @@ export default function ForecastsPage() {
           {job.data ? (
             <div className="space-y-4">
               <p>
-                Status {job.data.status}. Model {job.data.model_name || "not recorded"}{" "}
+                Status {job.data.status}. Origin {job.data.origin}. Refreshed {new Date(job.dataUpdatedAt).toLocaleString()}. Model {job.data.model_name || "not recorded"}{" "}
                 {job.data.model_version || ""}. Dataset {job.data.dataset_version}.
               </p>
               {job.data.error ? <ErrorState error={new Error(job.data.error)} /> : null}

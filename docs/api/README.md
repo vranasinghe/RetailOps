@@ -4,7 +4,7 @@ The process serves OpenAPI at `GET /openapi.json` and the interactive page at `G
 
 Health routes stay unversioned. Product routes are under `/api/v1`. Cookie mutations require the `x-csrf-token` header returned by login. The session cookie is `retailops_session`, HttpOnly, SameSite `lax`.
 
-Error bodies use `{"detail": {"code": "...", "detail": "..."}}`. List routes return `{items, total, limit, offset}`.
+Error bodies use `{"detail": {"code": "...", "detail": "..."}}`. Standard paged catalog routes return `{items, total, limit, offset}`.
 
 ## Roles
 
@@ -12,7 +12,7 @@ Error bodies use `{"detail": {"code": "...", "detail": "..."}}`. List routes ret
 |---|---|---|---|---|
 | Read forecasts, inventory, datasets, experiments, models, monitoring summary | Yes | Yes | Yes | Yes |
 | Export a forecast | Yes | Yes | Yes | No |
-| Start a pipeline or request a deployment | Yes | Yes | Yes | No |
+| Start a pipeline or request a deployment | Yes | Yes | No | No |
 | Create inventory positions | Yes | Yes | No | No |
 | Approve activation, rollback, users, audit | Yes | No | No | No |
 
@@ -95,4 +95,4 @@ Rollback errors:
 
 `tests/test_rollback_drill.py` runs activate and then rollback on a real MLflow registry. It reads the `champion` alias from MLflow after each step.
 
-Demo users are created only when `RETAILOPS_ADMIN_USERNAME` and `RETAILOPS_ADMIN_PASSWORD` are both set. There is no password in the repository.
+Administrator bootstrap requires both administrator settings. Demo mode independently seeds a viewer. Test credentials are disposable fixtures. See the [current contract](../API_DOCUMENTATION.md).

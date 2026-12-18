@@ -52,21 +52,25 @@ def display(row: RecommendationRow) -> dict[str, Any]:
 
 @router.post("/classify")
 def assortment(body: Assortment, user: Reader) -> list[dict[str, Any]]:
+    """Classify demand and importance from submitted histories."""
     return classify(body)
 
 
 @router.post("/allocate")
 def allocation(body: Portfolio, user: Operator) -> dict[str, Any]:
+    """Allocate competing requests under shared constraints."""
     return allocate(body)
 
 
 @router.post("/preview")
 def preview(body: Plan, user: Operator) -> dict[str, Any]:
+    """Evaluate a plan without persisting a recommendation."""
     return plan(body)
 
 
 @router.post("/recommendations", status_code=201)
 def create(body: Plan, user: Operator, db: Db, request: Request) -> dict[str, Any]:
+    """Store a plan snapshot and proposed decision for human review."""
     decision = plan(body)
     if decision["status"] != "recommended":
         raise HTTPException(409, decision["explanation"])
@@ -99,6 +103,7 @@ def create(body: Plan, user: Operator, db: Db, request: Request) -> dict[str, An
 def recent(
     user: Reader, db: Db, limit: int = Query(20, ge=1, le=50), offset: int = Query(0, ge=0)
 ) -> list[dict[str, Any]]:
+    """List recent replenishment recommendations."""
     rows = db.scalars(
         select(RecommendationRow)
         .order_by(RecommendationRow.created_at.desc(), RecommendationRow.id.desc())
@@ -110,6 +115,7 @@ def recent(
 
 @router.get("/recommendations/{key}")
 def get(key: str, user: Reader, db: Db) -> dict[str, Any]:
+    """Read one recommendation by identifier."""
     row = db.get(RecommendationRow, key)
     if not row:
         raise HTTPException(404, "Unknown recommendation")
@@ -118,6 +124,7 @@ def get(key: str, user: Reader, db: Db) -> dict[str, Any]:
 
 @router.post("/recommendations/{key}/review")
 def review(key: str, body: Review, user: Admin, db: Db, request: Request) -> dict[str, Any]:
+    """Apply a revision-checked review without placing a purchase order."""
     row = db.get(RecommendationRow, key)
     if not row:
         raise HTTPException(404, "Unknown recommendation")

@@ -17,6 +17,8 @@ vi.mock("@/components/forecast-chart", () => ({
   ForecastChart: ({ rows }: { rows: unknown[] }) => <span>Chart points {rows.length}</span>,
 }));
 
+vi.mock("@/components/sales-replay", () => ({ SalesReplay: () => null }));
+
 function load() {
   render(<QueryClientProvider client={new QueryClient()}><Forecasts /></QueryClientProvider>);
   fireEvent.change(screen.getByLabelText("Job id"), { target: { value: "test" } });

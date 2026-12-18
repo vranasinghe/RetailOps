@@ -79,6 +79,7 @@ def demo_status(request: Request) -> dict[str, bool]:
 
 @router.post("/auth/demo")
 def demo_login(request: Request, response: Response, db: Db) -> dict[str, str]:
+    """Start a read-only viewer session when demo mode is enabled."""
     settings = _settings(request)
     if not settings.demo_mode:
         raise _error(404, "not_found", "demonstration mode is off")
@@ -87,6 +88,7 @@ def demo_login(request: Request, response: Response, db: Db) -> dict[str, str]:
 
 @router.post("/auth/login")
 def auth_login(body: LoginBody, request: Request, response: Response, db: Db) -> dict[str, str]:
+    """Verify credentials and issue a session cookie and CSRF token."""
     return login(
         db,
         request,
@@ -105,6 +107,7 @@ def auth_logout(
     db: Db,
     user: Annotated[UserRow, Depends(require_roles(*READ_ROLES))],
 ) -> dict[str, str]:
+    """Revoke the current session and clear its cookie."""
     logout(db, request, response, user, str(request.state.request_id))
     return {"status": "logged_out"}
 
@@ -122,6 +125,7 @@ def list_users(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
 ) -> dict[str, object]:
+    """List application users as administrator."""
     del user
     total = int(db.scalar(select(func.count()).select_from(UserRow)) or 0)
     rows = db.scalars(select(UserRow).order_by(UserRow.username).limit(limit).offset(offset)).all()
@@ -140,6 +144,7 @@ def post_user(
     db: Db,
     user: Annotated[UserRow, Depends(require_roles(*ADMIN_ROLES))],
 ) -> dict[str, str]:
+    """Create a user with an explicit role as administrator."""
     created = create_user(db, body.username, body.password, body.role)
     audit(
         db,
@@ -160,6 +165,7 @@ def list_audit(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
 ) -> dict[str, object]:
+    """Page through administrator audit events."""
     del user
     total = int(db.scalar(select(func.count()).select_from(AuditEventRow)) or 0)
     rows = db.scalars(
@@ -191,6 +197,7 @@ def list_datasets(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
 ) -> dict[str, object]:
+    """Page through source, version and training eligibility in the local catalog."""
     del user
     catalog = _catalog(request)
     try:
@@ -222,6 +229,7 @@ def list_experiments(
     request: Request,
     user: Annotated[UserRow, Depends(require_roles(*READ_ROLES))],
 ) -> dict[str, object]:
+    """List experiments visible to the configured tracking client."""
     del user
     experiments = request.app.state.tracking.list_experiments()
     return {"items": experiments, "total": len(experiments)}
@@ -234,6 +242,7 @@ def list_experiment_runs(
     user: Annotated[UserRow, Depends(require_roles(*READ_ROLES))],
     limit: int = Query(default=50, ge=1, le=200),
 ) -> dict[str, object]:
+    """List runs for a named experiment."""
     del user
     runs = request.app.state.tracking.list_runs(name, limit)
     return {"items": runs, "total": len(runs)}
@@ -244,6 +253,7 @@ def list_models(
     request: Request,
     user: Annotated[UserRow, Depends(require_roles(*READ_ROLES))],
 ) -> dict[str, object]:
+    """Inspect registry versions and the champion alias."""
     del user
     settings = _settings(request)
     versions = request.app.state.registry.list_versions(settings.registered_model)
@@ -378,6 +388,7 @@ def create_forecast(
     db: Db,
     user: Annotated[UserRow, Depends(require_roles(*FORECAST_ROLES))],
 ) -> dict[str, str]:
+    """Submit a batch forecast and return the job identifier."""
     runner = request.app.state.forecast_runner
     try:
         version = runner.version()
@@ -446,6 +457,7 @@ def single_series(
     user: Annotated[UserRow, Depends(require_roles(*FORECAST_ROLES))],
     refresh: bool = False,
 ) -> dict[str, object]:
+    """Score one product and store with the configured model."""
     try:
         result: dict[str, object] = request.app.state.forecast_runner.single(body, refresh)
         return result
@@ -464,6 +476,7 @@ def products(
     limit: int = Query(50, ge=1, le=100),
     offset: int = Query(0, ge=0),
 ) -> dict[str, object]:
+    """Page through products for the specified dataset."""
     runner = request.app.state.forecast_runner
     if not runner.lock.acquire(timeout=2):
         raise _error(503, "busy", "catalog busy")
@@ -492,6 +505,7 @@ def products(
 def summary(
     db: Db, user: Annotated[UserRow, Depends(require_roles(*READ_ROLES))]
 ) -> dict[str, int]:
+    """Count forecast jobs by state."""
     return {
         state: int(count)
         for state, count in db.execute(
@@ -507,6 +521,7 @@ def cancel(
     db: Db,
     user: Annotated[UserRow, Depends(require_roles(*FORECAST_ROLES))],
 ) -> dict[str, str]:
+    """Cancel a running or queued forecast as owner or administrator."""
     allowed = update(ForecastTask).where(ForecastTask.job_id == job_id, ForecastTask.ready < CLOSED)
     if user.role != "administrator":
         allowed = allowed.where(ForecastTask.owner == user.username)
@@ -537,6 +552,7 @@ def get_forecast(
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
 ) -> dict[str, object]:
+    """Inspect progress and page through completed prediction rows."""
     job = db.get(ForecastJobRow, job_id)
     if job is None:
         raise HTTPException(
@@ -596,6 +612,7 @@ def export_forecast(
     db: Db,
     user: Annotated[UserRow, Depends(require_roles(*EXPORT_ROLES))],
 ) -> Response:
+    """Download completed forecast rows in CSV format."""
     del user
     job = db.get(ForecastJobRow, job_id)
     if not job or job.status != "completed":
@@ -643,6 +660,7 @@ def create_inventory(
     db: Db,
     user: Annotated[UserRow, Depends(require_roles(*PIPELINE_ROLES))],
 ) -> dict[str, str]:
+    """Record an inventory position with source and as-of date."""
     del user
     row = InventoryRow(
         id=uuid4().hex,
@@ -666,6 +684,7 @@ def inventory_decision(
     db: Db,
     user: Annotated[UserRow, Depends(require_roles(*READ_ROLES))],
 ) -> dict[str, object]:
+    """Read the position and its replenishment decision for one item and store."""
     del user
     row = db.scalar(
         select(InventoryRow)
@@ -763,6 +782,7 @@ def monitoring_drift(
     request: Request,
     user: Annotated[UserRow, Depends(require_roles(*READ_ROLES))],
 ) -> dict[str, object]:
+    """Read the latest stored drift report."""
     del user
     latest = _latest_report(request)
     if latest is None:
@@ -825,6 +845,7 @@ def monitoring_alerts(
     request: Request,
     user: Annotated[UserRow, Depends(require_roles(*READ_ROLES))],
 ) -> dict[str, object]:
+    """List alerts in the configured monitoring store."""
     del user
     store = _monitoring_store(request)
     if store is None:
@@ -842,6 +863,7 @@ def acknowledge_alert(
     request: Request,
     user: Annotated[UserRow, Depends(require_roles(*PIPELINE_ROLES))],
 ) -> dict[str, str]:
+    """Record acknowledgement of a monitoring alert."""
     store = _monitoring_store(request)
     if store is None:
         raise _error(404, "no_report", "monitoring storage is not configured")
@@ -880,6 +902,7 @@ def request_deployment(
     db: Db,
     user: Annotated[UserRow, Depends(require_roles(*PIPELINE_ROLES))],
 ) -> dict[str, str]:
+    """Request review of a configured model version without activating it."""
     if body.model_name != _settings(request).registered_model:
         raise _error(422, "unknown_model", "use the configured registry model")
     row = DeploymentRow(
@@ -914,6 +937,7 @@ def activate_deployment(
     db: Db,
     user: Annotated[UserRow, Depends(require_roles(*RELEASE_ROLES))],
 ) -> dict[str, str | None]:
+    """Run health checks and activate a pending deployment as administrator."""
     row = db.get(DeploymentRow, deployment_id)
     if row is None:
         raise HTTPException(
@@ -1082,6 +1106,7 @@ def get_deployment(
     db: Db,
     user: Annotated[UserRow, Depends(require_roles(*READ_ROLES))],
 ) -> dict[str, str | None]:
+    """Read a deployment decision by identifier."""
     del user
     row = db.get(DeploymentRow, deployment_id)
     if row is None:

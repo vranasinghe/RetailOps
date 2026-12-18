@@ -11,8 +11,7 @@ export function ForecastChart({ rows }: { rows: ForecastPoint[] }) {
   return (
     <figure className="h-80">
       <figcaption className="mb-3 text-sm leading-6 text-slate">
-        Recorded history is the solid blue series. The prediction is the dashed emerald series. This job
-        response has no history, so the blue series stays empty.
+        Point estimates from the selected job. Intervals and actual sales are unavailable here.
       </figcaption>
       <ResponsiveContainer width="100%" height="85%">
         <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -21,16 +20,6 @@ export function ForecastChart({ rows }: { rows: ForecastPoint[] }) {
           <YAxis tick={{ fill: "#64748B", fontSize: 12 }} />
           <Tooltip />
           <Legend />
-          <Line
-            type="monotone"
-            dataKey="history"
-            name="Recorded history"
-            stroke="#2563EB"
-            strokeWidth={2}
-            connectNulls={false}
-            isAnimationActive={false}
-            dot={data.length < 4}
-          />
           <Line
             type="monotone"
             dataKey="prediction"

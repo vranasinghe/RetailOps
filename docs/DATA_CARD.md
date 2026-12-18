@@ -29,3 +29,9 @@ Training, registry, serving, drift, and replay tests. Not for a staffing, orderi
 ## Distribution
 
 The smoke version lives under the local data root, which git ignores. The CI fixture is committed because it is tiny and synthetic.
+
+## Portfolio data inventory
+
+The sales replay uses the Phase 12 generator with seed 19. It invents eight products across CA_1, CA_2 and TX_1 with 420 daily observations each, starting 2022-01-01. Store labels are identifiers only. The public JSON contains the display history, predictions, calibration radii and held-out outcomes. Regenerate from the [model card](MODEL_CARD.md). No customer identities or downloaded sales are needed.
+
+Business Impact uses independent [simulated decision paths](business/INVENTORY_SIMULATION_METHODOLOGY.md). Each path separates sales from assumed lead time, shelf life, stock and costs. Neither public asset demonstrates actual operational performance. See [dataset authorization](data/M5_DATASET_GUIDE.md) before any separate historical work.

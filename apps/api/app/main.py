@@ -17,6 +17,7 @@ from starlette.responses import JSONResponse
 
 from app import __version__
 from app.api.router import router
+from app.api.schema import RetailAPI
 from app.core.config import Settings, get_settings
 from app.core.http_security import HttpSecurity, WriteLimit
 from app.db.session import make_engine, make_sessions
@@ -127,7 +128,7 @@ def create_app(
         yield
         logger.info("api_stop environment=%s", resolved.environment)
 
-    application = FastAPI(
+    application = RetailAPI(
         title="RetailOps AI",
         version=__version__,
         lifespan=lifespan,
