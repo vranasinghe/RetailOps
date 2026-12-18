@@ -1,0 +1,646 @@
+{
+  "1": {
+    "coverage80": 0.7916666666666666,
+    "coverage_gap": -0.008333333333333415,
+    "crossing_rows": 0,
+    "mean_width80": 5.716948954264322,
+    "p10": {
+      "observed_cdf": 0.5,
+      "pinball": 0.37745225826899215
+    },
+    "p50": {
+      "observed_cdf": 0.7083333333333334,
+      "pinball": 1.155877411365509
+    },
+    "p90": {
+      "observed_cdf": 0.9166666666666666,
+      "pinball": 1.1710772681236268
+    },
+    "p95": {
+      "observed_cdf": 0.9166666666666666,
+      "pinball": 0.9387232387065891
+    },
+    "quantile_clips": 10
+  },
+  "10": {
+    "coverage80": 0.8333333333333334,
+    "coverage_gap": 0.033333333333333326,
+    "crossing_rows": 0,
+    "mean_width80": 4.2082589308420815,
+    "p10": {
+      "observed_cdf": 0.375,
+      "pinball": 0.19523736039797468
+    },
+    "p50": {
+      "observed_cdf": 0.75,
+      "pinball": 0.7465500136216482
+    },
+    "p90": {
+      "observed_cdf": 0.9166666666666666,
+      "pinball": 0.7497499191761016
+    },
+    "p95": {
+      "observed_cdf": 0.9166666666666666,
+      "pinball": 0.5975108116865161
+    },
+    "quantile_clips": 10
+  },
+  "11": {
+    "coverage80": 0.875,
+    "coverage_gap": 0.07499999999999996,
+    "crossing_rows": 0,
+    "mean_width80": 5.107853666941323,
+    "p10": {
+      "observed_cdf": 0.3333333333333333,
+      "pinball": 0.29852356235186256
+    },
+    "p50": {
+      "observed_cdf": 0.5833333333333334,
+      "pinball": 0.9895016650358835
+    },
+    "p90": {
+      "observed_cdf": 0.9166666666666666,
+      "pinball": 0.7012749914328257
+    },
+    "p95": {
+      "observed_cdf": 0.9583333333333334,
+      "pinball": 0.5690241046746572
+    },
+    "quantile_clips": 12
+  },
+  "12": {
+    "coverage80": 0.875,
+    "coverage_gap": 0.07499999999999996,
+    "crossing_rows": 0,
+    "mean_width80": 4.792387930552164,
+    "p10": {
+      "observed_cdf": 0.375,
+      "pinball": 0.24182414690653484
+    },
+    "p50": {
+      "observed_cdf": 0.7083333333333334,
+      "pinball": 0.7782944043477377
+    },
+    "p90": {
+      "observed_cdf": 0.875,
+      "pinball": 0.9126316686471302
+    },
+    "p95": {
+      "observed_cdf": 0.9166666666666666,
+      "pinball": 0.7647212076187135
+    },
+    "quantile_clips": 12
+  },
+  "13": {
+    "coverage80": 0.875,
+    "coverage_gap": 0.07499999999999996,
+    "crossing_rows": 0,
+    "mean_width80": 3.873013321558634,
+    "p10": {
+      "observed_cdf": 0.5,
+      "pinball": 0.18755688071250917
+    },
+    "p50": {
+      "observed_cdf": 0.75,
+      "pinball": 0.6075426638126373
+    },
+    "p90": {
+      "observed_cdf": 0.9166666666666666,
+      "pinball": 0.3763496243953704
+    },
+    "p95": {
+      "observed_cdf": 0.9166666666666666,
+      "pinball": 0.2511653548479082
+    },
+    "quantile_clips": 12
+  },
+  "14": {
+    "coverage80": 0.875,
+    "coverage_gap": 0.07499999999999996,
+    "crossing_rows": 0,
+    "mean_width80": 4.892913881937662,
+    "p10": {
+      "observed_cdf": 0.5,
+      "pinball": 0.2278654893239339
+    },
+    "p50": {
+      "observed_cdf": 0.5833333333333334,
+      "pinball": 0.5793591936429342
+    },
+    "p90": {
+      "observed_cdf": 1.0,
+      "pinball": 0.3717456523577371
+    },
+    "p95": {
+      "observed_cdf": 1.0,
+      "pinball": 0.2055316575368247
+    },
+    "quantile_clips": 10
+  },
+  "15": {
+    "coverage80": 0.75,
+    "coverage_gap": -0.050000000000000044,
+    "crossing_rows": 0,
+    "mean_width80": 5.366169516245523,
+    "p10": {
+      "observed_cdf": 0.5833333333333334,
+      "pinball": 0.44389863212903347
+    },
+    "p50": {
+      "observed_cdf": 0.7083333333333334,
+      "pinball": 0.8335136274496714
+    },
+    "p90": {
+      "observed_cdf": 0.9583333333333334,
+      "pinball": 0.494642198483149
+    },
+    "p95": {
+      "observed_cdf": 1.0,
+      "pinball": 0.285773546099663
+    },
+    "quantile_clips": 10
+  },
+  "16": {
+    "coverage80": 0.6666666666666666,
+    "coverage_gap": -0.13333333333333341,
+    "crossing_rows": 0,
+    "mean_width80": 3.346859232584635,
+    "p10": {
+      "observed_cdf": 0.5833333333333334,
+      "pinball": 0.4863162736097972
+    },
+    "p50": {
+      "observed_cdf": 0.7083333333333334,
+      "pinball": 1.0313178598880768
+    },
+    "p90": {
+      "observed_cdf": 0.875,
+      "pinball": 0.7957883274555205
+    },
+    "p95": {
+      "observed_cdf": 0.875,
+      "pinball": 0.6295924375454588
+    },
+    "quantile_clips": 10
+  },
+  "17": {
+    "coverage80": 0.875,
+    "coverage_gap": 0.07499999999999996,
+    "crossing_rows": 0,
+    "mean_width80": 5.24286872545878,
+    "p10": {
+      "observed_cdf": 0.5416666666666666,
+      "pinball": 0.19884620706240339
+    },
+    "p50": {
+      "observed_cdf": 0.7083333333333334,
+      "pinball": 0.7054565449555715
+    },
+    "p90": {
+      "observed_cdf": 0.9583333333333334,
+      "pinball": 0.4288727585474648
+    },
+    "p95": {
+      "observed_cdf": 1.0,
+      "pinball": 0.280431207617124
+    },
+    "quantile_clips": 10
+  },
+  "18": {
+    "coverage80": 0.75,
+    "coverage_gap": -0.050000000000000044,
+    "crossing_rows": 0,
+    "mean_width80": 5.819339887301126,
+    "p10": {
+      "observed_cdf": 0.4583333333333333,
+      "pinball": 0.2375415901343028
+    },
+    "p50": {
+      "observed_cdf": 0.7083333333333334,
+      "pinball": 0.7797927955786387
+    },
+    "p90": {
+      "observed_cdf": 0.8333333333333334,
+      "pinball": 0.535911960999171
+    },
+    "p95": {
+      "observed_cdf": 0.9583333333333334,
+      "pinball": 0.3013278494278591
+    },
+    "quantile_clips": 12
+  },
+  "19": {
+    "coverage80": 0.7916666666666666,
+    "coverage_gap": -0.008333333333333415,
+    "crossing_rows": 0,
+    "mean_width80": 4.955549065272012,
+    "p10": {
+      "observed_cdf": 0.375,
+      "pinball": 0.34399504860242214
+    },
+    "p50": {
+      "observed_cdf": 0.6666666666666666,
+      "pinball": 1.0418132444222767
+    },
+    "p90": {
+      "observed_cdf": 0.875,
+      "pinball": 0.5816056235631307
+    },
+    "p95": {
+      "observed_cdf": 0.875,
+      "pinball": 0.4025172964731854
+    },
+    "quantile_clips": 10
+  },
+  "2": {
+    "coverage80": 0.875,
+    "coverage_gap": 0.07499999999999996,
+    "crossing_rows": 0,
+    "mean_width80": 6.0442830721537275,
+    "p10": {
+      "observed_cdf": 0.5833333333333334,
+      "pinball": 0.2919125318527222
+    },
+    "p50": {
+      "observed_cdf": 0.8333333333333334,
+      "pinball": 0.540991206963857
+    },
+    "p90": {
+      "observed_cdf": 1.0,
+      "pinball": 0.5362165768941242
+    },
+    "p95": {
+      "observed_cdf": 1.0,
+      "pinball": 0.33824680606524166
+    },
+    "quantile_clips": 10
+  },
+  "20": {
+    "coverage80": 0.625,
+    "coverage_gap": -0.17500000000000004,
+    "crossing_rows": 0,
+    "mean_width80": 5.922765652338661,
+    "p10": {
+      "observed_cdf": 0.7083333333333334,
+      "pinball": 0.5943475246429443
+    },
+    "p50": {
+      "observed_cdf": 0.7916666666666666,
+      "pinball": 1.172538419564565
+    },
+    "p90": {
+      "observed_cdf": 0.9166666666666666,
+      "pinball": 1.0605645418167113
+    },
+    "p95": {
+      "observed_cdf": 0.9166666666666666,
+      "pinball": 0.740212062199911
+    },
+    "quantile_clips": 10
+  },
+  "21": {
+    "coverage80": 0.8333333333333334,
+    "coverage_gap": 0.033333333333333326,
+    "crossing_rows": 0,
+    "mean_width80": 4.970221797625222,
+    "p10": {
+      "observed_cdf": 0.4166666666666667,
+      "pinball": 0.3213375437259674
+    },
+    "p50": {
+      "observed_cdf": 0.5833333333333334,
+      "pinball": 0.6790426770846049
+    },
+    "p90": {
+      "observed_cdf": 0.875,
+      "pinball": 0.47063472588857014
+    },
+    "p95": {
+      "observed_cdf": 0.9583333333333334,
+      "pinball": 0.3088743835687639
+    },
+    "quantile_clips": 12
+  },
+  "22": {
+    "coverage80": 0.625,
+    "coverage_gap": -0.17500000000000004,
+    "crossing_rows": 0,
+    "mean_width80": 3.758372108141582,
+    "p10": {
+      "observed_cdf": 0.5833333333333334,
+      "pinball": 0.32314538280169164
+    },
+    "p50": {
+      "observed_cdf": 0.6666666666666666,
+      "pinball": 0.8266940414905548
+    },
+    "p90": {
+      "observed_cdf": 0.8333333333333334,
+      "pinball": 0.6971209275722501
+    },
+    "p95": {
+      "observed_cdf": 0.9166666666666666,
+      "pinball": 0.40047746757666314
+    },
+    "quantile_clips": 10
+  },
+  "23": {
+    "coverage80": 0.8333333333333334,
+    "coverage_gap": 0.033333333333333326,
+    "crossing_rows": 0,
+    "mean_width80": 4.943805281321207,
+    "p10": {
+      "observed_cdf": 0.4583333333333333,
+      "pinball": 0.3325776612758636
+    },
+    "p50": {
+      "observed_cdf": 0.5833333333333334,
+      "pinball": 1.0097239712874095
+    },
+    "p90": {
+      "observed_cdf": 0.8333333333333334,
+      "pinball": 1.1534944880008697
+    },
+    "p95": {
+      "observed_cdf": 0.8333333333333334,
+      "pinball": 0.9975148953994116
+    },
+    "quantile_clips": 12
+  },
+  "24": {
+    "coverage80": 0.8333333333333334,
+    "coverage_gap": 0.033333333333333326,
+    "crossing_rows": 0,
+    "mean_width80": 5.802955261866251,
+    "p10": {
+      "observed_cdf": 0.5416666666666666,
+      "pinball": 0.40266723235448204
+    },
+    "p50": {
+      "observed_cdf": 0.75,
+      "pinball": 0.7937161127726237
+    },
+    "p90": {
+      "observed_cdf": 0.9583333333333334,
+      "pinball": 0.5027169557412464
+    },
+    "p95": {
+      "observed_cdf": 1.0,
+      "pinball": 0.2711263195673627
+    },
+    "quantile_clips": 10
+  },
+  "25": {
+    "coverage80": 0.7083333333333334,
+    "coverage_gap": -0.09166666666666667,
+    "crossing_rows": 0,
+    "mean_width80": 4.314995276927948,
+    "p10": {
+      "observed_cdf": 0.625,
+      "pinball": 0.6974562450249989
+    },
+    "p50": {
+      "observed_cdf": 0.6666666666666666,
+      "pinball": 0.7532706360022227
+    },
+    "p90": {
+      "observed_cdf": 1.0,
+      "pinball": 0.422251046101252
+    },
+    "p95": {
+      "observed_cdf": 1.0,
+      "pinball": 0.23717037220795964
+    },
+    "quantile_clips": 10
+  },
+  "26": {
+    "coverage80": 0.6666666666666666,
+    "coverage_gap": -0.13333333333333341,
+    "crossing_rows": 0,
+    "mean_width80": 4.248444334665934,
+    "p10": {
+      "observed_cdf": 0.4166666666666667,
+      "pinball": 0.36580373605092364
+    },
+    "p50": {
+      "observed_cdf": 0.5833333333333334,
+      "pinball": 1.0834201375643413
+    },
+    "p90": {
+      "observed_cdf": 0.6666666666666666,
+      "pinball": 1.0825097481409707
+    },
+    "p95": {
+      "observed_cdf": 0.9583333333333334,
+      "pinball": 0.561948471069336
+    },
+    "quantile_clips": 12
+  },
+  "27": {
+    "coverage80": 0.9166666666666666,
+    "coverage_gap": 0.11666666666666659,
+    "crossing_rows": 0,
+    "mean_width80": 7.224579993883766,
+    "p10": {
+      "observed_cdf": 0.375,
+      "pinball": 0.27673805634180704
+    },
+    "p50": {
+      "observed_cdf": 0.5416666666666666,
+      "pinball": 1.2020683586597443
+    },
+    "p90": {
+      "observed_cdf": 0.9583333333333334,
+      "pinball": 0.7978213902314503
+    },
+    "p95": {
+      "observed_cdf": 0.9583333333333334,
+      "pinball": 0.6015107651551567
+    },
+    "quantile_clips": 12
+  },
+  "28": {
+    "coverage80": 0.75,
+    "coverage_gap": -0.050000000000000044,
+    "crossing_rows": 0,
+    "mean_width80": 4.0325242678324384,
+    "p10": {
+      "observed_cdf": 0.5416666666666666,
+      "pinball": 0.20632303158442178
+    },
+    "p50": {
+      "observed_cdf": 0.6666666666666666,
+      "pinball": 0.7554780046145121
+    },
+    "p90": {
+      "observed_cdf": 0.875,
+      "pinball": 0.5066593885421752
+    },
+    "p95": {
+      "observed_cdf": 0.875,
+      "pinball": 0.3433910973866783
+    },
+    "quantile_clips": 10
+  },
+  "3": {
+    "coverage80": 0.7916666666666666,
+    "coverage_gap": -0.008333333333333415,
+    "crossing_rows": 0,
+    "mean_width80": 4.794066921869913,
+    "p10": {
+      "observed_cdf": 0.3333333333333333,
+      "pinball": 0.31245061159133913
+    },
+    "p50": {
+      "observed_cdf": 0.5,
+      "pinball": 1.1469432314236958
+    },
+    "p90": {
+      "observed_cdf": 0.875,
+      "pinball": 1.07307888229688
+    },
+    "p95": {
+      "observed_cdf": 0.9166666666666666,
+      "pinball": 0.8481585407257083
+    },
+    "quantile_clips": 10
+  },
+  "4": {
+    "coverage80": 0.75,
+    "coverage_gap": -0.050000000000000044,
+    "crossing_rows": 0,
+    "mean_width80": 3.312394968668619,
+    "p10": {
+      "observed_cdf": 0.625,
+      "pinball": 0.3363828500111898
+    },
+    "p50": {
+      "observed_cdf": 0.7916666666666666,
+      "pinball": 0.7829153935114542
+    },
+    "p90": {
+      "observed_cdf": 0.9583333333333334,
+      "pinball": 0.6571665438016255
+    },
+    "p95": {
+      "observed_cdf": 0.9583333333333334,
+      "pinball": 0.5418987776835761
+    },
+    "quantile_clips": 10
+  },
+  "5": {
+    "coverage80": 0.7916666666666666,
+    "coverage_gap": -0.008333333333333415,
+    "crossing_rows": 0,
+    "mean_width80": 4.728278175989786,
+    "p10": {
+      "observed_cdf": 0.5416666666666666,
+      "pinball": 0.2857503016789754
+    },
+    "p50": {
+      "observed_cdf": 0.7083333333333334,
+      "pinball": 0.8554927309354147
+    },
+    "p90": {
+      "observed_cdf": 0.9166666666666666,
+      "pinball": 0.6178502297401427
+    },
+    "p95": {
+      "observed_cdf": 0.9166666666666666,
+      "pinball": 0.43426308552424125
+    },
+    "quantile_clips": 10
+  },
+  "6": {
+    "coverage80": 0.9166666666666666,
+    "coverage_gap": 0.11666666666666659,
+    "crossing_rows": 0,
+    "mean_width80": 6.521866766611734,
+    "p10": {
+      "observed_cdf": 0.4583333333333333,
+      "pinball": 0.29495110948880515
+    },
+    "p50": {
+      "observed_cdf": 0.7083333333333334,
+      "pinball": 0.8592034081617991
+    },
+    "p90": {
+      "observed_cdf": 0.9583333333333334,
+      "pinball": 0.8334500376383461
+    },
+    "p95": {
+      "observed_cdf": 0.9583333333333334,
+      "pinball": 0.6379783854881925
+    },
+    "quantile_clips": 12
+  },
+  "7": {
+    "coverage80": 0.625,
+    "coverage_gap": -0.17500000000000004,
+    "crossing_rows": 0,
+    "mean_width80": 3.1570898930231728,
+    "p10": {
+      "observed_cdf": 0.5416666666666666,
+      "pinball": 0.36640910545984906
+    },
+    "p50": {
+      "observed_cdf": 0.6666666666666666,
+      "pinball": 1.0362584193547566
+    },
+    "p90": {
+      "observed_cdf": 0.7916666666666666,
+      "pinball": 0.839098209142685
+    },
+    "p95": {
+      "observed_cdf": 0.9583333333333334,
+      "pinball": 0.6123115819692614
+    },
+    "quantile_clips": 12
+  },
+  "8": {
+    "coverage80": 0.75,
+    "coverage_gap": -0.050000000000000044,
+    "crossing_rows": 0,
+    "mean_width80": 2.99011575380961,
+    "p10": {
+      "observed_cdf": 0.4166666666666667,
+      "pinball": 0.24078618288040163
+    },
+    "p50": {
+      "observed_cdf": 0.5833333333333334,
+      "pinball": 0.8415470321973165
+    },
+    "p90": {
+      "observed_cdf": 0.75,
+      "pinball": 0.8702427856127422
+    },
+    "p95": {
+      "observed_cdf": 0.75,
+      "pinball": 0.7832926603158316
+    },
+    "quantile_clips": 22
+  },
+  "9": {
+    "coverage80": 0.75,
+    "coverage_gap": -0.050000000000000044,
+    "crossing_rows": 0,
+    "mean_width80": 5.113291374842325,
+    "p10": {
+      "observed_cdf": 0.625,
+      "pinball": 0.381165497303009
+    },
+    "p50": {
+      "observed_cdf": 0.7083333333333334,
+      "pinball": 0.8050840894381205
+    },
+    "p90": {
+      "observed_cdf": 0.9583333333333334,
+      "pinball": 0.47541956543922415
+    },
+    "p95": {
+      "observed_cdf": 0.9583333333333334,
+      "pinball": 0.2705998784303667
+    },
+    "quantile_clips": 12
+  }
+}

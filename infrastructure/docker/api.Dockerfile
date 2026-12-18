@@ -2,9 +2,7 @@
 # Build from the repository root:
 #   docker build -f infrastructure/docker/api.Dockerfile -t retailops-api:local .
 
-FROM python:3.12.13-slim-bookworm AS runtime
-
-COPY --from=ghcr.io/astral-sh/uv:0.10.8 /uv /uvx /bin/
+FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 AS runtime
 
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
@@ -14,16 +12,20 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 WORKDIR /opt/retailops
 
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
+
 RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin retailops
 
 COPY pyproject.toml uv.lock README.md alembic.ini ./
+RUN --mount=type=bind,from=ghcr.io/astral-sh/uv:0.10.8@sha256:88234bc9e09c2b2f6d176a3daf411419eb0370d450a08129257410de9cfafd2a,source=/uv,target=/bin/uv uv sync --frozen --no-dev --no-install-project
+ENV PATH="/opt/retailops/.venv/bin:${PATH}"
 COPY apps/api ./apps/api
 COPY ml ./ml
 COPY pipelines ./pipelines
+RUN mkdir -p data && chown retailops:retailops data
 
-RUN uv sync --frozen --no-dev --no-install-project \
-    && chown -R retailops:retailops /opt/retailops
-
+# Refresh security fixes in the immutable base before dropping privileges.
+RUN apt-get update && apt-get -y upgrade && rm -rf /var/lib/apt/lists/*
 USER 10001
 
 ENV PYTHONPATH=/opt/retailops/apps/api:/opt/retailops
@@ -33,4 +35,4 @@ EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=5 \
     CMD ["/opt/retailops/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live', timeout=2)"]
 
-CMD ["uv", "run", "uvicorn", "app.main:app", "--app-dir", "apps/api", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "app.main:app", "--app-dir", "apps/api", "--host", "0.0.0.0", "--port", "8000"]

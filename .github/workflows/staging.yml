@@ -1,0 +1,52 @@
+name: isolated-staging
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stage:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    environment: staging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: read
+      attestations: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Require green main checks for this exact revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for workflow in ci.yml container.yml; do
+            test "$(gh run list --workflow "$workflow" --commit "$GITHUB_SHA" --event push --branch main --limit 1 --json conclusion --jq '.[0].conclusion')" = success
+          done
+      - name: Deploy ephemeral Compose stack and check runtime images
+        env:
+          RETAILOPS_PIPELINE_RUNNER: record
+          RETAILOPS_ENVIRONMENT: staging
+        run: |
+          export RETAILOPS_POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$RETAILOPS_POSTGRES_PASSWORD"
+          docker compose -f infrastructure/compose.yaml --profile core up -d --build --wait --wait-timeout 300
+          bash scripts/ci-scanner.sh trivy
+          for image in api web; do
+            ./trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "retailops-$image:local"
+            docker image inspect -f '{{.Id}}' "retailops-$image:local" >> staged-images.txt
+          done
+      - name: Post-deployment checks
+        run: |
+          curl --fail --silent http://127.0.0.1:8000/health/live | grep -q live
+          curl --fail --silent http://127.0.0.1:3000/login > /dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/api/v1/users)" = 401
+      - uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45
+        with:
+          subject-path: staged-images.txt
+      - if: always()
+        env:
+          RETAILOPS_POSTGRES_PASSWORD: teardown-only
+        run: docker compose -f infrastructure/compose.yaml --profile core down

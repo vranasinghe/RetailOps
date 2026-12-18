@@ -25,4 +25,4 @@ def new_token() -> str:
 
 
 def tokens_match(expected: str, presented: str) -> bool:
-    return secrets.compare_digest(expected, presented)
+    return secrets.compare_digest(expected.encode(), presented.encode())

@@ -1,6 +1,7 @@
 """FastAPI application factory."""
 
 import logging
+import re
 import secrets
 import time
 import uuid
@@ -8,6 +9,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from ml.monitoring.metrics import elapsed_since, observe_http
 from sqlalchemy import select
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -16,12 +18,13 @@ from starlette.responses import JSONResponse
 from app import __version__
 from app.api.router import router
 from app.core.config import Settings, get_settings
+from app.core.http_security import HttpSecurity, WriteLimit
 from app.db.session import make_engine, make_sessions
 from app.db.tables import UserRow
 from app.services.cache import ChampionCache
 from app.services.forecast_jobs import ForecastRunner
 from app.services.identity import VISITOR_USERNAME, create_user
-from app.services.orchestration import RecordingOrchestration
+from app.services.orchestration import LocalProcessOrchestration, RecordingOrchestration
 from app.services.registry import MlflowRegistry, MlflowTracking
 
 logger = logging.getLogger("retailops.api")
@@ -32,8 +35,10 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next):  # type: ignore[no-untyped-def]
         incoming = request.headers.get("x-request-id") or uuid.uuid4().hex
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", incoming):
+            incoming = uuid.uuid4().hex
         request.state.request_id = incoming
-        logger.info("request_id=%s method=%s path=%s", incoming, request.method, request.url.path)
+        logger.info("request_id=%s method=%s", incoming, request.method)
         response = await call_next(request)
         response.headers["x-request-id"] = incoming
         return response
@@ -102,6 +107,17 @@ def create_app(
         logger.info("api_start environment=%s", resolved.environment)
         _seed_admin(_app, resolved)
         _seed_visitor(_app, resolved)
+        runner = getattr(_app.state, "forecast_runner", None)
+        if runner and not resolved.demo_mode:
+            if resolved.forecast_warmup:
+                try:
+                    runner.model(runner.version())
+                except Exception:
+                    logger.warning("forecast warmup unavailable")
+            if resolved.forecast_worker == "local" or (
+                resolved.forecast_worker == "auto" and resolved.environment == "local"
+            ):
+                runner.submit("")
         yield
         logger.info("api_stop environment=%s", resolved.environment)
 
@@ -111,16 +127,31 @@ def create_app(
         lifespan=lifespan,
         description="Local MLOps API. This process is not a production deployment.",
     )
+
+    @application.exception_handler(RequestValidationError)
+    async def invalid(request: Request, exc: RequestValidationError) -> JSONResponse:
+        # Pydantic errors include original input, including credentials.
+        return JSONResponse(
+            status_code=422,
+            content={
+                "detail": {"code": "invalid_input", "detail": "check request fields and values"}
+            },
+        )
+
+    application.state.write_limit = WriteLimit(resolved.writes_per_minute)
     application.state.settings = resolved
     application.state.champion_cache = ChampionCache()
     tracking_uri = resolved.mlflow_tracking_uri or ""
     application.state.registry = registry if registry is not None else MlflowRegistry(tracking_uri)
     application.state.tracking = tracking if tracking is not None else MlflowTracking(tracking_uri)
-    application.state.orchestration = (
-        orchestration
-        if orchestration is not None
-        else RecordingOrchestration(configured=bool(resolved.prefect_api_url))
-    )
+    if orchestration is not None:
+        application.state.orchestration = orchestration
+    elif resolved.pipeline_runner == "local":
+        application.state.orchestration = LocalProcessOrchestration(resolved)
+    else:
+        application.state.orchestration = RecordingOrchestration(
+            configured=bool(resolved.prefect_api_url)
+        )
     url = resolved.resolved_database_url()
     if url:
         engine = make_engine(url)
@@ -136,6 +167,7 @@ def create_app(
     application.add_middleware(RequestIdMiddleware)
     application.add_middleware(MetricsMiddleware)
     application.add_middleware(DemoReadOnlyMiddleware)
+    application.add_middleware(HttpSecurity, settings=resolved)
     application.include_router(router)
     return application
 

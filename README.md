@@ -49,7 +49,7 @@ Leave the password fields empty unless you are starting Compose. Do not commit `
 ## Run the API and console
 
 ```powershell
-uv run uvicorn app.main:app --app-dir apps/api --host 127.0.0.1 --port 8000
+uv run python -m uvicorn app.main:app --app-dir apps/api --host 127.0.0.1 --port 8000
 ```
 
 - `GET http://127.0.0.1:8000/health/live` returns 200.
@@ -73,7 +73,7 @@ $env:RETAILOPS_APP_DATABASE_URL = "sqlite:///data/app.sqlite"
 uv run alembic -c alembic.ini upgrade head
 $env:RETAILOPS_ADMIN_USERNAME = "operator"
 $env:RETAILOPS_ADMIN_PASSWORD = "<local password>"
-uv run uvicorn app.main:app --app-dir apps/api --host 127.0.0.1 --port 8000
+uv run python -m uvicorn app.main:app --app-dir apps/api --host 127.0.0.1 --port 8000
 ```
 
 ## Read-only demonstration
@@ -111,14 +111,14 @@ Optional profiles are `tracking`, `artifacts`, `orchestration`, `training`, and 
 
 ## Data, training, and the registry
 
-Ingestion does not download M5.
+Ingestion does not download M5. After you accept the Kaggle rules and download the files into `data/raw/m5/`, `uv run python -m ml.ingestion.cli ingest-m5 --data-root data --m5-dir data/raw/m5 --profile smoke --accepted-rules-on <date>` checks and ingests them. See [docs/DATASET_DOCUMENTATION.md](docs/DATASET_DOCUMENTATION.md).
 
 ```powershell
 uv run python -m ml.ingestion.cli stage-smoke --data-root data --params params.yaml
 uv run python -m ml.forecasting.cli --data-root data --config configs/models/phase03.yaml --output models/phase03 --figures docs/eda/phase03
 ```
 
-`configs/models/phase03.yaml` points at dataset version `b3e3c82959344c99`. If `stage-smoke` creates a different version id, point the config at that id before training.
+Add `--tune --n-trials 20` to the training command to run the Optuna study first. See [docs/FORECASTING_GUIDE.md](docs/FORECASTING_GUIDE.md). `configs/models/phase03.yaml` points at dataset version `b3e3c82959344c99`. If `stage-smoke` creates a different version id, point the config at that id before training.
 
 Tracking defaults to `data/mlflow/tracking.sqlite`. Do not run `publish` against a tracking database whose champion alias you need to keep. A fresh database can be published with an approver name you choose:
 

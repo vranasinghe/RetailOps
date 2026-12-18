@@ -3,10 +3,11 @@
 from pathlib import Path
 
 import mlflow
+import numpy as np
 import pandas as pd
 import pytest
 from ml.forecasting.features import numeric_feature_columns
-from ml.forecasting.train import validate_candidates
+from ml.forecasting.train import CANDIDATES, validate_candidates
 from ml.ingestion.pipeline import IngestRequest, ingest
 from ml.ingestion.synthetic import SYNTHETIC_LICENSE, SYNTHETIC_SOURCE, write_synthetic_fixture
 from ml.tracking.approvals import ApprovalStore
@@ -16,6 +17,7 @@ from ml.tracking.experiments import ensure_experiment, log_family_run
 from ml.tracking.gates import evaluate_gates
 from ml.tracking.policy import AcceptancePolicy, load_policy
 from ml.tracking.publish import publish_training
+from ml.tracking.publish import smoke_sample as publish_sample
 from ml.tracking.registry import (
     PromotionRefused,
     alias_version,
@@ -417,12 +419,16 @@ def test_profile_a_publish_logs_every_family(tmp_path: Path) -> None:
         )
     finally:
         store.close()
-    assert set(published["models"]) == {"naive", "seasonal_naive", "lightgbm", "xgboost"}
+    assert set(published["models"]) == set(CANDIDATES)
     client = MlflowClient()
     experiment = client.get_experiment_by_name("retailops-demand")
     assert experiment is not None
     runs = client.search_runs([experiment.experiment_id])
-    assert len(runs) == 4
+    assert len(runs) == len(CANDIDATES)
+    sample = publish_sample(history)
+    for family, logged in published["models"].items():
+        served = mlflow.pyfunc.load_model(f"runs:/{logged['run_id']}/model").predict(sample)
+        assert np.isfinite(served["prediction"].to_numpy()).all(), family
     for run in runs:
         assert run.data.tags["dataset_version"] == report.dataset_version
         assert run.data.tags["feature_pipeline_version"] == "phase03.1"

@@ -1,4 +1,4 @@
-"""Experiment logging for the four forecast families."""
+"""Experiment logging for every forecast family."""
 
 from __future__ import annotations
 
@@ -13,7 +13,8 @@ os.environ.setdefault("MLFLOW_UV_AUTO_DETECT", "false")
 
 import mlflow
 import pandas as pd
-from mlflow.models import infer_signature
+from mlflow.models import ModelSignature
+from mlflow.types import ColSpec, Schema
 
 from ml.forecasting.contract import FEATURE_PIPELINE_VERSION, PREDICTION_COLUMN
 from ml.forecasting.features import numeric_feature_columns
@@ -53,6 +54,28 @@ def _log_metrics(prefix: str, metrics: dict[str, Any]) -> None:
         mlflow.log_metrics(payload)
 
 
+def model_signature() -> ModelSignature:
+    """Numeric features are required. Row identity is optional and passes through to the model.
+
+    MLflow drops input columns that are not in the signature. The history-based
+    baselines need to know the series and dates of each row, so those columns are
+    declared here as optional.
+    """
+    inputs = [ColSpec("double", column) for column in numeric_feature_columns()]
+    inputs.extend(
+        [
+            ColSpec("string", "item_id", required=False),
+            ColSpec("string", "store_id", required=False),
+            ColSpec("datetime", "origin_date", required=False),
+            ColSpec("datetime", "target_date", required=False),
+        ]
+    )
+    return ModelSignature(
+        inputs=Schema(inputs),  # type: ignore[arg-type]
+        outputs=Schema([ColSpec("double", PREDICTION_COLUMN)]),
+    )
+
+
 def _sample_frame() -> pd.DataFrame:
     row = {column: 0.0 for column in numeric_feature_columns()}
     row["lag_1"] = 1.0
@@ -87,8 +110,7 @@ def log_family_run(
 ) -> dict[str, str]:
     """Log one family and return the run id, model URI, and artifact checksum."""
     sample = _sample_frame()
-    preview = pd.DataFrame({PREDICTION_COLUMN: [float(sample["lag_1"].iloc[0])]})
-    signature = infer_signature(sample, preview)
+    signature = model_signature()
     with tempfile.TemporaryDirectory() as temporary:
         artifact_dir = Path(temporary)
         artifacts: dict[str, str] = {}
@@ -155,4 +177,13 @@ def _flat_params(family: str, params: dict[str, Any]) -> dict[str, str]:
         "random_state": str(family_params.get("random_state", params.get("random_state", ""))),
         "learning_rate": str(family_params.get("learning_rate", "")),
     }
+    for name, value in family_params.items():
+        flat.setdefault(str(name), str(value))
+    tuned = family in params.get("tuned_families", [])
+    flat["tuned"] = "true" if tuned else "false"
+    if tuned:
+        summary = params.get("tuning_summary", {}).get(family, {})
+        flat["tuning_best_wape"] = str(summary.get("best_wape", ""))
+        flat["tuning_complete_trials"] = str(summary.get("n_complete", ""))
+        flat["tuning_pruned_trials"] = str(summary.get("n_pruned", ""))
     return {key: value[:500] for key, value in flat.items()}

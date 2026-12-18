@@ -1,0 +1,186 @@
+{
+  "clipped": 0,
+  "cold": {
+    "pair": {
+      "available": 672,
+      "mae": 1.9343377976190477,
+      "n": 672
+    },
+    "product": {
+      "available": 672,
+      "mae": 7.21954719387755,
+      "n": 672
+    },
+    "short": {
+      "available": 672,
+      "mae": 1.9343377976190477,
+      "n": 672
+    },
+    "store": {
+      "available": 672,
+      "mae": 1.9343377976190477,
+      "n": 672
+    }
+  },
+  "dataset": "f05fe7407757622c",
+  "hierarchy": {
+    "levels": [
+      {
+        "keys": [
+          "network"
+        ],
+        "level": 1,
+        "score": 0.65183842433508,
+        "series": 1,
+        "undefined": 0
+      },
+      {
+        "keys": [
+          "state_id"
+        ],
+        "level": 2,
+        "score": 0.7064720442041963,
+        "series": 2,
+        "undefined": 0
+      },
+      {
+        "keys": [
+          "store_id"
+        ],
+        "level": 3,
+        "score": 0.706528053185235,
+        "series": 3,
+        "undefined": 0
+      },
+      {
+        "keys": [
+          "cat_id"
+        ],
+        "level": 4,
+        "score": 0.6712149532474717,
+        "series": 2,
+        "undefined": 0
+      },
+      {
+        "keys": [
+          "dept_id"
+        ],
+        "level": 5,
+        "score": 0.726403708259792,
+        "series": 4,
+        "undefined": 0
+      },
+      {
+        "keys": [
+          "state_id",
+          "cat_id"
+        ],
+        "level": 6,
+        "score": 0.7356920582190869,
+        "series": 4,
+        "undefined": 0
+      },
+      {
+        "keys": [
+          "state_id",
+          "dept_id"
+        ],
+        "level": 7,
+        "score": 0.7616612846869364,
+        "series": 8,
+        "undefined": 0
+      },
+      {
+        "keys": [
+          "store_id",
+          "cat_id"
+        ],
+        "level": 8,
+        "score": 0.7653312493557416,
+        "series": 6,
+        "undefined": 0
+      },
+      {
+        "keys": [
+          "store_id",
+          "dept_id"
+        ],
+        "level": 9,
+        "score": 0.7870792463310545,
+        "series": 12,
+        "undefined": 0
+      },
+      {
+        "keys": [
+          "item_id"
+        ],
+        "level": 10,
+        "score": 0.6368615723994084,
+        "series": 8,
+        "undefined": 0
+      },
+      {
+        "keys": [
+          "item_id",
+          "state_id"
+        ],
+        "level": 11,
+        "score": 0.6640927322134036,
+        "series": 16,
+        "undefined": 0
+      },
+      {
+        "keys": [
+          "item_id",
+          "store_id"
+        ],
+        "level": 12,
+        "score": 0.7172197420503545,
+        "series": 24,
+        "undefined": 0
+      }
+    ],
+    "official": false,
+    "wrmsse_style": 0.7108662557073133
+  },
+  "holdout": {
+    "forecast_bias": -0.37381929088206517,
+    "mae": 1.735862169237364,
+    "mase": 0.8582188217065975,
+    "n": 672,
+    "rmse": 3.0307198440156613,
+    "rmsse": 0.810024338755964,
+    "undefined_series": 0,
+    "wape": 0.41468161312744706
+  },
+  "policy": {
+    "default": "tuned_lightgbm",
+    "intermittent": "naive",
+    "lumpy": "naive",
+    "smooth": "xgboost"
+  },
+  "quantiles": {
+    "coverage80": 0.7857142857142857,
+    "coverage_gap": -0.014285714285714346,
+    "crossing_rows": 0,
+    "mean_width80": 4.828650500518934,
+    "p10": {
+      "observed_cdf": 0.49702380952380953,
+      "pinball": 0.33104507334175565
+    },
+    "p50": {
+      "observed_cdf": 0.6755952380952381,
+      "pinball": 0.8711931176838421
+    },
+    "p90": {
+      "observed_cdf": 0.8988095238095238,
+      "pinball": 0.7041409298493748
+    },
+    "p95": {
+      "observed_cdf": 0.9345238095238095,
+      "pinball": 0.5055462236631486
+    },
+    "quantile_clips": 314
+  },
+  "source": "synthetic:phase12"
+}

@@ -8,6 +8,7 @@ import pandas as pd
 
 from ml.forecasting.contract import FEATURE_PIPELINE_VERSION, PREDICTION_COLUMN
 from ml.forecasting.features import CategoryCodes, build_at_origin, numeric_feature_columns
+from ml.forecasting.phase12.demand import constrain
 
 
 def generate_forecast(
@@ -15,17 +16,19 @@ def generate_forecast(
     origin: str,
     horizons: list[int],
     model: Any,
+    *,
+    codes: CategoryCodes | None = None,
 ) -> list[dict[str, Any]]:
     """Score one origin with the same rows training builds.
 
     `build_at_origin` drops sales after the origin itself. The full frame is passed
     so target-date calendar fields (events, SNAP) are known in advance, as in training.
-    Category codes are fit on the whole frame, as `refit_selected` does.
+    Only visible identifiers enter category encoding.
     """
     origin_ts = pd.Timestamp(origin)
     if not (pd.to_datetime(history["date"]) <= origin_ts).any():
         raise ValueError("no observations on or before the origin")
-    codes = CategoryCodes.fit(history)
+    codes = codes or CategoryCodes.fit(history.loc[pd.to_datetime(history["date"]) <= origin_ts])
     rows = build_at_origin(history, origin_ts, horizons, codes)
     if rows.empty:
         raise ValueError("feature build produced no rows at the origin")
@@ -33,11 +36,17 @@ def generate_forecast(
     if missing:
         raise ValueError("missing features: " + ",".join(missing))
     cast = {column: "float64" for column in numeric_feature_columns()}
-    predicted = model.predict(rows.astype(cast))
+    scored = rows.astype(cast)
+    # Row identity passes through the model signature for the history-based baselines.
+    scored["item_id"] = scored["item_id"].astype(str)
+    scored["store_id"] = scored["store_id"].astype(str)
+    scored["origin_date"] = pd.to_datetime(scored["origin_date"])
+    scored["target_date"] = pd.to_datetime(scored["target_date"])
+    predicted = model.predict(scored)
     frame = predicted if isinstance(predicted, pd.DataFrame) else pd.DataFrame(predicted)
     if PREDICTION_COLUMN not in frame.columns:
         raise ValueError("model output has no prediction column")
-    values = frame[PREDICTION_COLUMN].tolist()
+    values, _ = constrain(frame[PREDICTION_COLUMN].to_numpy())
     if len(values) != len(rows):
         raise ValueError("prediction count does not match feature rows")
     output: list[dict[str, Any]] = []

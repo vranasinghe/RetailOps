@@ -1,9 +1,14 @@
-"""P08 retraining. One active run is returned to a second start. Nothing is activated."""
+"""P08 retraining. Trains a candidate and gates it against the champion.
+
+One active run is returned to a second start. A passing candidate becomes the
+challenger and waits for approval. Nothing is activated here.
+"""
 
 from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 
 from prefect import flow, get_run_logger
@@ -22,6 +27,7 @@ from pipelines.tasks import (
     load_dataset,
     note_flow_entered,
     require_trainable,
+    retrain_candidate,
 )
 
 
@@ -61,11 +67,17 @@ def retraining_flow(
     data_root: str,
     dataset_version: str,
     request_id: str,
+    config_path: str = "configs/models/phase03.yaml",
+    output_dir: str = "",
+    policy_path: str = "configs/registry/acceptance.yaml",
+    tracking_uri: str = "",
+    artifact_root: str = "",
+    approvals_path: str = "",
     hold_seconds: float = 0,
     pipeline_run_id: str = "",
     pipeline_db: str = "",
 ) -> dict[str, Any]:
-    """Accept one explicit request, re-check the dataset, and leave deployment uninvoked."""
+    """Re-check the dataset, train, and submit the selected model. Deployment is not invoked."""
     note_flow_entered(pipeline_db, pipeline_run_id, RETRAINING)
     logger = get_run_logger()
     logger.info(
@@ -79,19 +91,38 @@ def retraining_flow(
     with _retraining_slot():
         if not request_id.strip():
             raise RetrainingRefused("retraining requires an explicit request id")
+        if not tracking_uri.strip():
+            raise RetrainingRefused(
+                "retraining requires a tracking store to register the candidate"
+            )
         loaded: dict[str, Any] = load_dataset(data_root, dataset_version)
         checked: dict[str, Any] = require_trainable(loaded)
         summary: dict[str, Any] = build_feature_summary(data_root, checked)
+        root = Path(data_root)
+        trained: dict[str, Any] = retrain_candidate(
+            data_root,
+            checked,
+            config_path,
+            output_dir or str(root / "models" / "retraining" / request_id),
+            policy_path,
+            tracking_uri,
+            artifact_root,
+            approvals_path or str(root / "registry" / "approvals.sqlite"),
+        )
+    approval = "requested" if trained["decision"] == "pending_approval" else "not_requested"
     logger.info(
-        "request_id=%s deployment=not_invoked approval=not_requested feature_rows=%s",
+        "request_id=%s candidate_version=%s decision=%s approval=%s deployment=not_invoked",
         request_id,
-        summary["row_count"],
+        trained["candidate_version"],
+        trained["decision"],
+        approval,
     )
     return {
         "request_id": request_id,
         "dataset_version": dataset_version,
         "feature_rows": summary["row_count"],
-        "artifact_ref": dataset_version,
+        **trained,
+        "artifact_ref": trained["metrics_path"],
         "deployment": "not_invoked",
-        "approval": "not_requested",
+        "approval": approval,
     }

@@ -1,0 +1,34 @@
+stages:
+  prepare_panel:
+    wdir: ..
+    cmd: python -m ml.ingestion.phase11
+    deps:
+      - data/raw/m5
+      - configs/m5.local.yaml
+      - configs/models/phase03.yaml
+      - params.yaml
+      - ml/ingestion
+      - uv.lock
+    outs:
+      - data/m5/phase11/validation.json: {cache: false, push: false, persist: true}
+      - data/m5/phase11/training.json: {cache: false, push: false, persist: true}
+      - data/m5/phase11/catalog: {cache: false, push: false, persist: true}
+      - data/m5/phase11/processed: {cache: false, push: false, persist: true}
+  evaluate_panel:
+    wdir: ..
+    cmd: >-
+      python -m ml.forecasting.cli --data-root data/m5/phase11
+      --config data/m5/phase11/training.json
+      --output data/m5/phase11/model --figures data/m5/phase11/figures
+    deps:
+      - data/m5/phase11/training.json
+      - data/m5/phase11/validation.json
+      - data/m5/phase11/catalog
+      - data/m5/phase11/processed
+      - ml/forecasting
+      - ml/training_gate.py
+      - ml/ingestion
+      - uv.lock
+    outs:
+      - data/m5/phase11/model: {cache: false, push: false, persist: true}
+      - data/m5/phase11/figures: {cache: false, push: false, persist: true}

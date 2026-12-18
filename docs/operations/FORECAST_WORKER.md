@@ -1,0 +1,24 @@
+# Operating the forecast queue
+
+## Rollout
+
+Back up the application database. Drain legacy queued jobs before deployment. They have no task records and cannot be recovered automatically. Apply the existing Alembic upgrade through 0005 before starting the updated API. The migration creates forecast_tasks and a (job_id, id) page index. Schedule the index build during low write traffic. Downgrade to 0004 only after draining and stopping workers. Downgrade removes queue ownership, deduplication and progress but leaves the original job and prediction tables.
+
+For non-demo service set RETAILOPS_FORECAST_WORKER=external on the API. Run a supervised process with the same database, data root, tracking URI, registered model and code as the API. Start with one worker. Set PYTHONPATH to apps/api from the repository root, set OMP_NUM_THREADS=1 and run `python -m app.forecast_worker` in the project environment. The optional Docker Compose overlay combines infrastructure/compose.yaml and infrastructure/compose.forecast.yaml under the core profile. Provide a reachable registry and artifact storage. The worker needs the same immutable dataset catalog and files. Do not enable the worker overlay in demo mode.
+
+The app database already owns job status, predictions and audit records. Using a task row in the same transaction avoids a second queue service and a separate delivery commit. No Prefect server is needed for this queue. Existing training flows are unchanged. Local auto mode drains persisted jobs on startup and submission with one background consumer per local API process. Outside local mode auto requires an external worker. Only the supervised process enforces a hard watchdog for hung native code. Optional RETAILOPS_FORECAST_WARMUP=true loads the champion on API startup. A failed warmup leaves liveness available.
+
+## Processing contract
+
+- Submission pins a registry version, checks the queue and commits the job, task and audit together. A unique SHA-256 digest covers normalized filters and horizons, origin, dataset, model name and version, feature contract and batch configuration. Repeated identical requests share an active or completed job across users with forecast access. Only the creator or administrator can cancel. Failure and cancellation release the digest. Bump CONFIG when changing scoring semantics and drain old work before switching versions.
+- The worker polls once a second when idle. A conditional update leases one ready task for 300 seconds. Attempts fence stale writes. Each commit verifies the attempt, lease and cancellation state. A worker crash allows another claim at expiry. The external process exits with 124 if an iteration exceeds 310 seconds. Restart it automatically. Keep worker clocks synchronized.
+- Retryable exceptions delay attempts by 2 then 4 seconds, up to three attempts. Invalid selections and memory failures stop immediately. Failure details include the exception class and series offset. A retry clears partial rows and recomputes the job. Partial rows from stopped jobs are hidden from reads, exports and operational use. Plan a retention policy for terminal jobs and unused rows.
+- Chunk size is 64 series. Model prediction and cold dataset reads are serialized per runner. Cache entries are in memory, up to 512 single-series responses, one history panel and one model. New versions use distinct keys. MLflow loading checks artifact_sha256 before deserialization. Keep versioned inputs immutable. A cache hit does not re-read the underlying files.
+- The supported panel includes series present at the requested origin. All trainable history is loaded after row and file checks. Limits are 128 MiB trainable Parquet, 2 million trainable rows, 32,000 series, 3 horizons per request and 28 days per horizon. These are rejection boundaries, not measured capacity. Admission starts refusing new jobs at 500 outstanding tasks. Simultaneous admissions can overshoot this soft threshold. The dashboard exposes job counts. A sustained queued count requires checking worker health, credentials and resource limits.
+- Completed results page by stable row ID. The console requests 48 rows, loads the chart only when needed, plots one item-store at a time and polls active jobs every two seconds. CSV reads 500 rows at a time. Bound browser requests via pagination instead of virtualizing a full result.
+
+## Recovery checks
+
+Inspect GET /api/v1/forecast-summary and GET /api/v1/forecasts/{id}. Verify progress and the pinned model version. For 503, reduce concurrent calls or use the queue. For repeated failures inspect the dataset version, origin, selector intersection, checksum, worker resources and lease duration. Do not edit task timestamps or delete partial rows while workers are live. A cancelled running prediction can finish computing its current chunk, but its write is rejected.
+
+See the [HTTP contract](../api/README.md) and [measured limits](../reports/PERFORMANCE_BENCHMARK.md).

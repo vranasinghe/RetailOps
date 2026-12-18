@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.security import tokens_match
@@ -48,12 +49,17 @@ def current_user(request: Request, db: Db) -> UserRow:
     session_id = request.cookies.get(COOKIE)
     if not session_id:
         raise _unauthorized()
-    row = db.get(SessionRow, session_id)
-    if row is None or row.expires_at <= datetime.now(UTC).isoformat():
-        raise _unauthorized()
-    user = db.get(UserRow, row.user_id)
-    if user is None:
-        raise _unauthorized()
+    # Do not hold a pooled connection while waiting for a second thread-pool
+    # slot to execute the route. Keep this read independent of endpoint writes.
+    with Session(db.get_bind()) as auth:
+        pair = auth.execute(
+            select(SessionRow, UserRow)
+            .join(UserRow, SessionRow.user_id == UserRow.id)
+            .where(SessionRow.id == session_id)
+        ).one_or_none()
+        if pair is None or pair[0].expires_at <= datetime.now(UTC).isoformat():
+            raise _unauthorized()
+        row, user = pair
     request.state.session_row = row
     return user
 
@@ -84,6 +90,15 @@ def require_roles(*roles: str) -> Callable[..., UserRow]:
                 raise HTTPException(
                     status_code=403,
                     detail={"code": "csrf_rejected", "detail": "csrf token was rejected"},
+                )
+            if (
+                request.url.path != "/api/v1/auth/logout"
+                and not request.app.state.write_limit.allow(user.id)
+            ):
+                raise HTTPException(
+                    429,
+                    detail={"code": "rate_limited", "detail": "write limit reached"},
+                    headers={"Retry-After": "60"},
                 )
         return user
 

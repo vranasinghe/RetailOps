@@ -28,7 +28,8 @@ export function ForecastChart({ rows }: { rows: ForecastPoint[] }) {
             stroke="#2563EB"
             strokeWidth={2}
             connectNulls={false}
-            dot={false}
+            isAnimationActive={false}
+            dot={data.length < 4}
           />
           <Line
             type="monotone"
@@ -37,7 +38,8 @@ export function ForecastChart({ rows }: { rows: ForecastPoint[] }) {
             stroke="#059669"
             strokeWidth={2}
             strokeDasharray="6 4"
-            dot={false}
+            isAnimationActive={false}
+            dot={data.length < 4}
           />
         </LineChart>
       </ResponsiveContainer>

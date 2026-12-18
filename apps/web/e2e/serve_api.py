@@ -6,23 +6,19 @@ The SQLite file is recreated on start. It does not point at the MLflow champion.
 from __future__ import annotations
 
 import os
-import shutil
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "apps" / "api"))
 sys.path.insert(0, str(ROOT))
 os.chdir(ROOT)
 
-e2e = ROOT / "data" / "e2e"
-e2e.mkdir(parents=True, exist_ok=True)
+_sandbox = TemporaryDirectory(prefix="retailops-e2e-", ignore_cleanup_errors=True)
+e2e = Path(_sandbox.name)
 app_db = e2e / "app.sqlite"
-if app_db.exists():
-    app_db.unlink()
 data_root = e2e / "data"
-if data_root.exists():
-    shutil.rmtree(data_root)
 
 os.environ["RETAILOPS_APP_DATABASE_URL"] = f"sqlite:///{app_db.as_posix()}"
 os.environ["RETAILOPS_ADMIN_USERNAME"] = "ada"

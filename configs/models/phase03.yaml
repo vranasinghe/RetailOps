@@ -33,3 +33,29 @@ xgboost:
   random_state: 42
   tree_method: hist
   verbosity: 0
+# Optuna tuning of the tree models on rolling-origin folds. Off by default so the
+# documented training run stays cheap. Turn it on here or with `--tune`.
+# The tuning folds end before the locked holdout. They overlap the selection
+# folds, so a tuned booster's validation WAPE is slightly optimistic against the
+# baselines. The locked holdout score is the unbiased one.
+tuning:
+  enabled: false
+  n_trials: 20
+  timeout_seconds: 900
+  seed: 42
+  n_folds: 3
+  pruner_startup_trials: 3
+  families: [lightgbm, xgboost]
+  search_space:
+    lightgbm:
+      n_estimators: {type: int, low: 20, high: 200}
+      learning_rate: {type: float, low: 0.02, high: 0.3, log: true}
+      num_leaves: {type: int, low: 7, high: 63}
+      min_child_samples: {type: int, low: 5, high: 50}
+      feature_fraction: {type: float, low: 0.6, high: 1.0}
+    xgboost:
+      n_estimators: {type: int, low: 20, high: 200}
+      learning_rate: {type: float, low: 0.02, high: 0.3, log: true}
+      max_depth: {type: int, low: 2, high: 8}
+      min_child_weight: {type: float, low: 1.0, high: 10.0, log: true}
+      subsample: {type: float, low: 0.6, high: 1.0}

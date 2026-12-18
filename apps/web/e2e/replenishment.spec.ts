@@ -1,0 +1,38 @@
+import { expect, test } from "@playwright/test";
+
+test("an administrator can compare, revise and approve a simulated plan", async ({page}, info) => {
+  await page.goto("/login");
+  await expect(page.locator("form")).toHaveAttribute("data-hydrated","yes");
+  await page.getByLabel("Username").fill("ada");
+  await page.getByLabel("Password").fill("administrator-pass");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading",{name:"Overview"})).toBeVisible();
+  await page.goto("/inventory");
+  const item = "SIM-" + info.project.name + "-" + Date.now();
+  await page.getByLabel("Scenario item").fill(item);
+  await page.getByLabel("Scenario store").fill("Shop-1");
+  await page.getByLabel("Order budget").fill("0");
+  await page.getByRole("button",{name:"Compare policies"}).click();
+  await expect(page.getByText("infeasible",{exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Save for review"})).toHaveCount(0);
+  await page.getByLabel("Order budget").fill("500");
+  await page.getByRole("button",{name:"Compare policies"}).click();
+  await expect(page.getByRole("heading",{name:"Recommend 54 units"})).toBeVisible();
+  await page.getByRole("button",{name:"Save for review"}).click();
+  const row = page.locator("details").filter({ has: page.locator("summary").filter({ hasText: item }) });
+  const summary = row.locator(":scope > summary");
+  await expect(summary).toContainText("pending");
+  await summary.click();
+  await row.getByLabel("Review note").fill("One more case");
+  await row.getByLabel("Proposed quantity").fill("60");
+  await row.getByRole("button",{name:"Save change"}).click();
+  await expect(summary).toContainText("modified");
+  await summary.click();
+  await row.getByLabel("Review note").fill("Checked pack and cost");
+  await row.getByRole("button",{name:"Approve 60 units"}).click();
+  await expect(summary).toContainText("approved");
+  await expect(summary).toContainText("simulated");
+  await expect(summary).toContainText("60 units");
+  await expect(page.locator("body")).not.toContainText("Purchase order sent");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+});
