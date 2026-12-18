@@ -1,5 +1,8 @@
-FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+FROM ubuntu:24.04@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18
 
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates python3.12 python3.12-venv && rm -rf /var/lib/apt/lists/*
+RUN python3.12 -m venv /opt/mlflow-venv
+ENV PATH="/opt/mlflow-venv/bin:${PATH}"
 RUN pip install --no-cache-dir "boto3==1.40.70" "mlflow==3.18.0" "psycopg[binary]==3.3.9" \
     && useradd --uid 10001 --create-home --shell /usr/sbin/nologin mlflow \
     && mkdir -p /mlflow/artifacts \

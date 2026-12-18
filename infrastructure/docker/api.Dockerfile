@@ -2,7 +2,7 @@
 # Build from the repository root:
 #   docker build -f infrastructure/docker/api.Dockerfile -t retailops-api:local .
 
-FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS dependencies
+FROM ubuntu:24.04@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18 AS dependencies
 
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
@@ -12,19 +12,19 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 WORKDIR /opt/retailops
 
-RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libgomp1 python3.12 python3.12-venv && rm -rf /var/lib/apt/lists/*
 
 RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin retailops
 
 COPY pyproject.toml uv.lock README.md alembic.ini ./
-RUN --mount=type=bind,from=ghcr.io/astral-sh/uv:0.10.8@sha256:88234bc9e09c2b2f6d176a3daf411419eb0370d450a08129257410de9cfafd2a,source=/uv,target=/bin/uv uv sync --frozen --no-dev --no-install-project
+RUN --mount=type=bind,from=ghcr.io/astral-sh/uv:0.10.8@sha256:88234bc9e09c2b2f6d176a3daf411419eb0370d450a08129257410de9cfafd2a,source=/uv,target=/bin/uv uv sync --python /usr/bin/python3.12 --no-python-downloads --frozen --no-dev --no-install-project
 FROM dependencies AS packaged
 RUN find .venv -type d -name __pycache__ -prune -exec rm -rf {} +
 
-FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS runtime
+FROM ubuntu:24.04@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18 AS runtime
 WORKDIR /opt/retailops
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
-RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/* && useradd --uid 10001 --create-home --shell /usr/sbin/nologin retailops
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libgomp1 python3.12 python3.12-venv && rm -rf /var/lib/apt/lists/* && useradd --uid 10001 --create-home --shell /usr/sbin/nologin retailops
 COPY --from=packaged /opt/retailops/.venv ./.venv
 COPY alembic.ini ./
 ENV PATH="/opt/retailops/.venv/bin:${PATH}"

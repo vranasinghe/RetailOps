@@ -76,3 +76,9 @@ trivy image --image-src docker --scanners vuln --severity CRITICAL,HIGH --exit-c
 ```
 
 Repeat the image command for web, mlflow and postgres. The local collection used JSON output and counted findings. The example uses the blocking exit code used by CI. Do not promote until the dependency and image gates pass on a clean candidate with matching remote checks.
+
+## FastAPI, Prefect and Ubuntu follow-up
+
+FastAPI 0.165.2 and Prefect 3.9.8 remove orjson from the default application environment. The DVC dependency group remains opt-in and has a separate blocking audit. For synthetic DVC replay use `uv run --frozen --group data-tools python scripts/check_phase11_fixture.py`. The local application audit reported zero findings. The DVC audit reported four orjson 3.13.0 advisories with no available fix.
+
+The API and MLflow candidates use digest-pinned Ubuntu 24.04 with Python 3.12. Local Trivy scans found zero HIGH or CRITICAL matches in both built images. In isolated containers the API loaded its numerical libraries and exposed 41 OpenAPI paths. MLflow returned HTTP 200 on its health endpoint with temporary SQLite storage. Targeted application tests passed 39/39. Synthetic DVC replay matched all 90 holdout predictions. No real M5 files were used.
