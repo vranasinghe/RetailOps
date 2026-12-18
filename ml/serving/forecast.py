@@ -26,6 +26,17 @@ def generate_forecast(
     so target-date calendar fields (events, SNAP) are known in advance, as in training.
     Only visible identifiers enter category encoding.
     """
+    return score_forecast(prepare_forecast(history, origin, horizons, codes=codes), model)
+
+
+def prepare_forecast(
+    history: pd.DataFrame,
+    origin: str,
+    horizons: list[int],
+    *,
+    codes: CategoryCodes | None = None,
+) -> pd.DataFrame:
+    """Build the immutable model input for a versioned series request."""
     origin_ts = pd.Timestamp(origin)
     if not (pd.to_datetime(history["date"]) <= origin_ts).any():
         raise ValueError("no observations on or before the origin")
@@ -44,7 +55,12 @@ def generate_forecast(
     scored["store_id"] = scored["store_id"].astype(str)
     scored["origin_date"] = pd.to_datetime(scored["origin_date"])
     scored["target_date"] = pd.to_datetime(scored["target_date"])
-    predicted = model.predict(scored)
+    return scored
+
+
+def score_forecast(rows: pd.DataFrame, model: Any) -> list[dict[str, Any]]:
+    """Keep model-side mutations out of the feature cache."""
+    predicted = model.predict(rows.copy(deep=True))
     frame = predicted if isinstance(predicted, pd.DataFrame) else pd.DataFrame(predicted)
     if PREDICTION_COLUMN not in frame.columns:
         raise ValueError("model output has no prediction column")
@@ -58,7 +74,7 @@ def generate_forecast(
             {
                 "item_id": str(row["item_id"]),
                 "store_id": str(row["store_id"]),
-                "origin_date": origin_ts.date().isoformat(),
+                "origin_date": pd.Timestamp(row["origin_date"]).date().isoformat(),
                 "target_date": pd.Timestamp(row["target_date"]).date().isoformat(),
                 "horizon": int(row["horizon"]),
                 "prediction": float(values[int(index)]),

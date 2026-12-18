@@ -17,7 +17,7 @@ from ml.forecasting.contract import FEATURE_PIPELINE_VERSION
 from ml.forecasting.features import CategoryCodes
 from ml.ingestion.catalog import DatasetCatalog
 from ml.monitoring.metrics import FORECAST_FAILURES, INFERENCE, PREDICTIONS
-from ml.serving.forecast import generate_forecast
+from ml.serving.forecast import generate_forecast, prepare_forecast, score_forecast
 from ml.training_gate import load_training_frame
 from sqlalchemy import delete, insert, select, update
 from sqlalchemy.orm import Session, sessionmaker
@@ -109,6 +109,7 @@ class ForecastRunner:
         self.local = threading.Lock()
         self.sqlite_writer = threading.Lock()
         self.responses: OrderedDict[str, list[dict[str, Any]]] = OrderedDict()
+        self.features: OrderedDict[str, pd.DataFrame] = OrderedDict()
         self.history: tuple[str, pd.DataFrame] | None = None
 
     def version(self) -> str:
@@ -166,12 +167,20 @@ class ForecastRunner:
         try:
             hit = not refresh and key in self.responses
             if not hit:
-                frame = self.frame(job.dataset_version)
-                keys, codes = selected(frame, job.origin, json.loads(task.filters))
-                subset = frame.merge(keys, on=["item_id", "store_id"])
-                rows = generate_forecast(
-                    subset, job.origin, sorted(set(body.horizons)), self.model(version), codes=codes
-                )
+                # Refresh always scores again. Only deterministic, versioned inputs are reused.
+                features = self.features.get(key)
+                if features is None:
+                    frame = self.frame(job.dataset_version)
+                    keys, codes = selected(frame, job.origin, json.loads(task.filters))
+                    subset = frame.merge(keys, on=["item_id", "store_id"])
+                    features = prepare_forecast(
+                        subset, job.origin, sorted(set(body.horizons)), codes=codes
+                    )
+                    self.features[key] = features
+                    if len(self.features) > 128:
+                        self.features.popitem(last=False)
+                self.features.move_to_end(key)
+                rows = score_forecast(features, self.model(version))
                 self.responses[key] = rows
                 if len(self.responses) > 512:
                     self.responses.popitem(last=False)

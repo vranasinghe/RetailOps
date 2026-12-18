@@ -40,9 +40,28 @@ def check(data: dict[str, Any]) -> dict[int, list[str]]:
     return failures
 
 
+def require_ten(data: dict[str, Any]) -> None:
+    """Reject shared-account, raised-limit or incomplete confirmation evidence."""
+    failures = check(data)
+    if (
+        failures[10]
+        or data["rounds"] != 20
+        or data["series"] != 240
+        or data.get("workload") != "configured-rate-limit"
+        or data.get("accounts") != 10
+        or data.get("writes_per_minute") != 600
+    ):
+        raise ValueError("ten-client capacity gate failed")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("files", type=Path, nargs="+")
+    parser.add_argument("--require-ten", action="store_true")
     args = parser.parse_args()
     for file in args.files:
-        print(file, check(json.loads(file.read_text(encoding="utf8"))))
+        data = json.loads(file.read_text(encoding="utf8"))
+        failures = check(data)
+        print(file, failures)
+        if args.require_ten:
+            require_ten(data)

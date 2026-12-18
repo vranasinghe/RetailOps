@@ -213,3 +213,49 @@ def test_access_and_empty_scope(setup: Any) -> None:
     client.headers["x-csrf-token"] = _login(client, "vic", "viewer-pass-ok")
     assert client.post("/api/v1/forecast-series", json=body).status_code == 403
     assert client.post(f"{URL}/{key}/cancel").status_code == 403
+
+
+def test_refresh_reuses_inputs_but_rescores(setup: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    client, state, body = setup
+    body.update(stores=["CA_1"], products=["FOODS_1_001"])
+    url = "/api/v1/forecast-series"
+    first = client.post(url, json=body).json()
+    runner = state.forecast_runner
+    key, features = next(iter(runner.features.items()))
+    original = features.copy(deep=True)
+    calls = []
+
+    class Model:
+        def predict(self, rows: Any) -> Any:
+            calls.append(len(rows))
+            rows["horizon"] = 99
+            return {"prediction": [42.0] * len(rows)}
+
+    monkeypatch.setattr(runner, "model", lambda version: Model())
+    assert client.post(url, json=body).json()["rows"] == first["rows"]
+    assert not calls
+    result = client.post(url + "?refresh=true", json=body).json()
+    assert calls == [3] and not result["cached"]
+    assert runner.features[key] is features and features.equals(original)
+    assert {row["prediction"] for row in result["rows"]} == {42.0}
+    assert {row["horizon"] for row in result["rows"]} == {7, 14, 28}
+    body["horizons"] = [1]
+    assert client.post(url, json=body).status_code == 200
+    assert len(runner.features) == 2
+
+
+def test_ten_client_gate_rejects_changed_limits_and_latency() -> None:
+    import json
+
+    from scripts.check_phase14 import require_ten
+
+    source = Path("docs/reports/MULTI_ACCOUNT_CONFIRMATION.json")
+    report = json.loads(source.read_text(encoding="utf8"))
+    require_ten(report)
+    for key, wrong in (("accounts", 1), ("writes_per_minute", 2000), ("series", 24)):
+        with pytest.raises(ValueError):
+            require_ten({**report, key: wrong})
+    row = next(r for r in report["measurements"] if r["route"] == "uncached")
+    row.update(p95=1000, p99=2000)
+    with pytest.raises(ValueError):
+        require_ten(report)

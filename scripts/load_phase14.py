@@ -11,6 +11,7 @@ import tempfile
 import threading
 import time
 from collections import Counter
+from contextlib import AsyncExitStack
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,7 @@ from app.core.config import Settings
 from app.db.base import Base
 from app.db.tables import ForecastJobRow, ForecastRow
 from app.main import create_app
+from app.services.identity import create_user
 from app.services.replenishment.engine import plan
 from app.services.replenishment.inputs import Plan
 
@@ -44,7 +46,9 @@ class Fixture:
         return pd.DataFrame({"prediction": self.model.predict(frame[numeric_feature_columns()])})
 
 
-async def matrix(root: Path, rounds: int, groups: int = 1) -> dict[str, Any]:
+async def matrix(
+    root: Path, rounds: int, groups: int = 1, *, capacity: bool = False, accounts: int = 1
+) -> dict[str, Any]:
     result, report, frame, model = profile(root, groups)
     result["series"] = 24 * groups
     password = secrets.token_hex(18)
@@ -60,6 +64,14 @@ async def matrix(root: Path, rounds: int, groups: int = 1) -> dict[str, Any]:
         pipeline_db=str(root / "runs.sqlite"),
         pipeline_runner="record",
     )
+    # The local driver shares one account across all clients and route sweeps.
+    if capacity:
+        settings.writes_per_minute = 2000
+    if accounts not in (1, 10) or (capacity and accounts != 1):
+        raise ValueError("capacity mode requires one account")
+    result["accounts"] = accounts
+    result["writes_per_minute"] = settings.writes_per_minute
+    result["workload"] = "single-account-capacity" if capacity else "configured-rate-limit"
     app = create_app(settings, registry=Fixture(model))
     engine = app.state.engine
     Base.metadata.create_all(engine)
@@ -101,7 +113,22 @@ async def matrix(root: Path, rounds: int, groups: int = 1) -> dict[str, Any]:
             if server.started:
                 break
             await asyncio.sleep(0.05)
-        async with httpx.AsyncClient(base_url=url, trust_env=False, timeout=30) as client:
+        async with AsyncExitStack() as stack:
+            clients = [
+                await stack.enter_async_context(
+                    httpx.AsyncClient(base_url=url, trust_env=False, timeout=30)
+                )
+                for _ in range(accounts)
+            ]
+            client = clients[0]
+            for number, peer in enumerate(clients[1:], start=1):
+                username = f"bench{number}"
+                with app.state.sessions() as db:
+                    create_user(db, username, password, "administrator")
+                reply = await peer.post(
+                    "/api/v1/auth/login", json=dict(username=username, password=password)
+                )
+                peer.headers["x-csrf-token"] = reply.raise_for_status().json()["csrf_token"]
             token = (
                 (
                     await client.post(
@@ -178,14 +205,14 @@ async def matrix(root: Path, rounds: int, groups: int = 1) -> dict[str, Any]:
                         rss.append(process.memory_info().rss)
                         await asyncio.sleep(0.01)
 
-                async def user() -> None:
+                async def user(peer: httpx.AsyncClient) -> None:
                     for _ in range(rounds):
                         data = (
                             {**body, "horizons": next(horizons)} if label == "submit" else payload
                         )
                         start = time.perf_counter()
                         try:
-                            response = await client.request(
+                            response = await peer.request(
                                 "POST" if data else "GET", path, json=data
                             )
                             sizes.append(len(response.request.content))
@@ -209,7 +236,7 @@ async def matrix(root: Path, rounds: int, groups: int = 1) -> dict[str, Any]:
                 monitor = asyncio.create_task(watch())
                 cpu = sum(process.cpu_times()[:2])
                 start = time.perf_counter()
-                await asyncio.gather(*(user() for _ in range(users)))
+                await asyncio.gather(*(user(clients[i % accounts]) for i in range(users)))
                 elapsed = time.perf_counter() - start
                 monitor.cancel()
                 latencies.sort()
@@ -250,9 +277,23 @@ if __name__ == "__main__":
     parser.add_argument("out", type=Path)
     parser.add_argument("--groups", type=int, default=1, choices=[1, 10])
     parser.add_argument("--rounds", type=int, choices=[1, 2, 20], default=2)
+    parser.add_argument(
+        "--capacity",
+        action="store_true",
+        help="Local fixture only: allow 2000 writes per minute for the shared account",
+    )
+    parser.add_argument("--accounts", type=int, choices=[1, 10], default=1)
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as folder:
-        evidence = asyncio.run(matrix(Path(folder), args.rounds, args.groups))
+        evidence = asyncio.run(
+            matrix(
+                Path(folder),
+                args.rounds,
+                args.groups,
+                capacity=args.capacity,
+                accounts=args.accounts,
+            )
+        )
         with args.out.open("x", encoding="utf8") as handle:
             json.dump(evidence, handle, indent=2)
             handle.write("\n")

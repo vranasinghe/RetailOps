@@ -1,0 +1,783 @@
+{
+  "system": "Windows-11-10.0.26300-SP0",
+  "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+  "logical": 32,
+  "ram": 34086969344,
+  "transform": {
+    "seconds": 0.4259602999663912,
+    "cpu_pct": 102.70910224134018,
+    "peak_rss": 294850560
+  },
+  "fixture_and_ingest": {
+    "seconds": 1.4259975999593735,
+    "cpu_pct": 81.08358667875328,
+    "peak_rss": 324431872
+  },
+  "read": {
+    "seconds": 0.04214139998657629,
+    "cpu_pct": 74.15510640357076,
+    "peak_rss": 305717248
+  },
+  "features": {
+    "seconds": 1.9743905999930575,
+    "cpu_pct": 100.5056952766579,
+    "peak_rss": 494981120
+  },
+  "train": {
+    "seconds": 0.8668415000429377,
+    "cpu_pct": 99.1386545242045,
+    "peak_rss": 495411200
+  },
+  "ingest_s": 1.078968,
+  "version": "41c46b44fa33bd79",
+  "rows": 94080,
+  "training_rows": 251040,
+  "frame_bytes": 15613044,
+  "parquet_bytes": 100449,
+  "disk_bytes": 859028,
+  "query": {
+    "before": {
+      "plan": [
+        [
+          5,
+          0,
+          225,
+          "SCAN forecast_rows USING INDEX sqlite_autoindex_forecast_rows_1"
+        ]
+      ],
+      "median_ms": 2.1387000451795757
+    },
+    "after": {
+      "plan": [
+        [
+          5,
+          0,
+          63,
+          "SEARCH forecast_rows USING INDEX ix_forecast_page (job_id=?)"
+        ]
+      ],
+      "median_ms": 0.060699996538460255
+    }
+  },
+  "series": 240,
+  "writes_per_minute": 2000,
+  "workload": "single-account-capacity",
+  "batch": [
+    {
+      "filters": {},
+      "rows": 720,
+      "seconds": 0.374624699994456,
+      "rss": 333447168
+    },
+    {
+      "filters": {
+        "stores": [
+          "CA_1",
+          "TX_1"
+        ]
+      },
+      "rows": 48,
+      "seconds": 0.07372260000556707,
+      "rss": 338219008
+    },
+    {
+      "filters": {
+        "categories": [
+          "FOODS"
+        ]
+      },
+      "rows": 360,
+      "seconds": 0.20699420000892133,
+      "rss": 344289280
+    },
+    {
+      "filters": {
+        "products": [
+          "FOODS_1_001"
+        ]
+      },
+      "rows": 90,
+      "seconds": 0.10807650000788271,
+      "rss": 344772608
+    },
+    {
+      "filters": {
+        "stores": [
+          "TX_1"
+        ]
+      },
+      "rows": 24,
+      "seconds": 0.0871785000199452,
+      "rss": 348172288
+    }
+  ],
+  "inventory_100_s": 0.10727819998282939,
+  "rounds": 2,
+  "measurements": [
+    {
+      "users": 1,
+      "route": "health",
+      "requests": 2,
+      "seconds": 0.0151404999778606,
+      "rps": 132.09603400974387,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 2
+      },
+      "cpu_pct": 103.2000265701124,
+      "peak_rss": 320786432,
+      "connections": 0,
+      "body_bytes_max": 0,
+      "p50": 3.443799971137196,
+      "p95": 11.568700021598488,
+      "p99": 11.568700021598488
+    },
+    {
+      "users": 1,
+      "route": "products",
+      "requests": 2,
+      "seconds": 0.029032899998128414,
+      "rps": 68.88736571713224,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 2
+      },
+      "cpu_pct": 107.63650893301913,
+      "peak_rss": 321560576,
+      "connections": 1,
+      "body_bytes_max": 0,
+      "p50": 6.847799988463521,
+      "p95": 22.078000009059906,
+      "p99": 22.078000009059906
+    },
+    {
+      "users": 1,
+      "route": "cached",
+      "requests": 2,
+      "seconds": 0.012042099959217012,
+      "rps": 166.08398923554873,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 2
+      },
+      "cpu_pct": 129.75311659027244,
+      "peak_rss": 321560576,
+      "connections": 1,
+      "body_bytes_max": 126,
+      "p50": 5.6257000542245805,
+      "p95": 6.291300000157207,
+      "p99": 6.291300000157207
+    },
+    {
+      "users": 1,
+      "route": "uncached",
+      "requests": 2,
+      "seconds": 0.019166999962180853,
+      "rps": 104.34601157960438,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 2
+      },
+      "cpu_pct": 81.52032154656592,
+      "peak_rss": 321564672,
+      "connections": 1,
+      "body_bytes_max": 126,
+      "p50": 9.000100020784885,
+      "p95": 10.035799990873784,
+      "p99": 10.035799990873784
+    },
+    {
+      "users": 1,
+      "route": "submit",
+      "requests": 2,
+      "seconds": 0.024230999988503754,
+      "rps": 82.53889649411445,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "202": 2
+      },
+      "cpu_pct": 64.48351288602692,
+      "peak_rss": 321564672,
+      "connections": 1,
+      "body_bytes_max": 79,
+      "p50": 11.864100000821054,
+      "p95": 12.21880002412945,
+      "p99": 12.21880002412945
+    },
+    {
+      "users": 1,
+      "route": "inventory",
+      "requests": 2,
+      "seconds": 0.014648199954535812,
+      "rps": 136.53554745343988,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 2
+      },
+      "cpu_pct": 106.6683964479999,
+      "peak_rss": 321568768,
+      "connections": 1,
+      "body_bytes_max": 318,
+      "p50": 6.672500050626695,
+      "p95": 7.849999994505197,
+      "p99": 7.849999994505197
+    },
+    {
+      "users": 1,
+      "route": "dashboard",
+      "requests": 2,
+      "seconds": 0.014205799961928278,
+      "rps": 140.7875660195149,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 2
+      },
+      "cpu_pct": 109.99028595274604,
+      "peak_rss": 321572864,
+      "connections": 1,
+      "body_bytes_max": 0,
+      "p50": 6.314099999144673,
+      "p95": 7.714799954555929,
+      "p99": 7.714799954555929
+    },
+    {
+      "users": 10,
+      "route": "health",
+      "requests": 20,
+      "seconds": 0.06515109998872504,
+      "rps": 306.9787003360062,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 20
+      },
+      "cpu_pct": 95.93084385500194,
+      "peak_rss": 321601536,
+      "connections": 0,
+      "body_bytes_max": 0,
+      "p50": 25.682999985292554,
+      "p95": 43.69449999649078,
+      "p99": 47.224100038874894
+    },
+    {
+      "users": 10,
+      "route": "products",
+      "requests": 20,
+      "seconds": 0.14831990003585815,
+      "rps": 134.84367232694166,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 20
+      },
+      "cpu_pct": 105.34661900542318,
+      "peak_rss": 321740800,
+      "connections": 2,
+      "body_bytes_max": 0,
+      "p50": 35.40039999643341,
+      "p95": 101.51649999897927,
+      "p99": 113.21410001255572
+    },
+    {
+      "users": 10,
+      "route": "cached",
+      "requests": 20,
+      "seconds": 0.1281938999891281,
+      "rps": 156.01366368989602,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 20
+      },
+      "cpu_pct": 134.0742422335044,
+      "peak_rss": 321740800,
+      "connections": 2,
+      "body_bytes_max": 126,
+      "p50": 34.56739999819547,
+      "p95": 95.48740001628175,
+      "p99": 120.63420005142689
+    },
+    {
+      "users": 10,
+      "route": "uncached",
+      "requests": 20,
+      "seconds": 0.2283045999938622,
+      "rps": 87.60226469610198,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 20
+      },
+      "cpu_pct": 123.19068472889342,
+      "peak_rss": 321986560,
+      "connections": 2,
+      "body_bytes_max": 126,
+      "p50": 67.07849999656901,
+      "p95": 173.28520002774894,
+      "p99": 201.44279999658465
+    },
+    {
+      "users": 10,
+      "route": "submit",
+      "requests": 20,
+      "seconds": 0.2496108000050299,
+      "rps": 80.12473819080337,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "202": 20
+      },
+      "cpu_pct": 118.93515825197375,
+      "peak_rss": 322764800,
+      "connections": 7,
+      "body_bytes_max": 80,
+      "p50": 105.45500001171604,
+      "p95": 157.75279997615144,
+      "p99": 169.0037000225857
+    },
+    {
+      "users": 10,
+      "route": "inventory",
+      "requests": 20,
+      "seconds": 0.16222340002423152,
+      "rps": 123.28677611868925,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 20
+      },
+      "cpu_pct": 144.47669076408897,
+      "peak_rss": 322772992,
+      "connections": 2,
+      "body_bytes_max": 318,
+      "p50": 44.19589997269213,
+      "p95": 125.1613000058569,
+      "p99": 140.23429999360815
+    },
+    {
+      "users": 10,
+      "route": "dashboard",
+      "requests": 20,
+      "seconds": 0.128381900023669,
+      "rps": 155.78520022146984,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 20
+      },
+      "cpu_pct": 133.87790644032566,
+      "peak_rss": 322772992,
+      "connections": 4,
+      "body_bytes_max": 0,
+      "p50": 35.166699963156134,
+      "p95": 115.01559999305755,
+      "p99": 118.40549996122718
+    },
+    {
+      "users": 25,
+      "route": "health",
+      "requests": 50,
+      "seconds": 0.12848779995692894,
+      "rps": 389.14200427403034,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 50
+      },
+      "cpu_pct": 109.44618870207104,
+      "peak_rss": 322772992,
+      "connections": 0,
+      "body_bytes_max": 0,
+      "p50": 36.41450003487989,
+      "p95": 99.38319999491796,
+      "p99": 116.76320002879947
+    },
+    {
+      "users": 25,
+      "route": "products",
+      "requests": 50,
+      "seconds": 0.2965513999806717,
+      "rps": 168.604835462786,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 50
+      },
+      "cpu_pct": 115.9158243806654,
+      "peak_rss": 322777088,
+      "connections": 2,
+      "body_bytes_max": 0,
+      "p50": 87.23869995446876,
+      "p95": 250.9198000188917,
+      "p99": 276.8394000013359
+    },
+    {
+      "users": 25,
+      "route": "cached",
+      "requests": 50,
+      "seconds": 0.27737349999370053,
+      "rps": 180.2623538338578,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 50
+      },
+      "cpu_pct": 95.76437547423696,
+      "peak_rss": 322777088,
+      "connections": 2,
+      "body_bytes_max": 126,
+      "p50": 74.78689996059984,
+      "p95": 224.90149998338893,
+      "p99": 265.7801999594085
+    },
+    {
+      "users": 25,
+      "route": "uncached",
+      "requests": 50,
+      "seconds": 0.4727572999545373,
+      "rps": 105.76251282594315,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 50
+      },
+      "cpu_pct": 122.28790545499676,
+      "peak_rss": 322850816,
+      "connections": 5,
+      "body_bytes_max": 126,
+      "p50": 120.3780000214465,
+      "p95": 392.785600037314,
+      "p99": 451.2271999847144
+    },
+    {
+      "users": 25,
+      "route": "submit",
+      "requests": 50,
+      "seconds": 0.559595700004138,
+      "rps": 89.35022195422565,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "202": 50
+      },
+      "cpu_pct": 117.27216631492115,
+      "peak_rss": 325668864,
+      "connections": 8,
+      "body_bytes_max": 80,
+      "p50": 210.39459999883547,
+      "p95": 384.086899983231,
+      "p99": 431.935699947644
+    },
+    {
+      "users": 25,
+      "route": "inventory",
+      "requests": 50,
+      "seconds": 0.3755873000482097,
+      "rps": 133.12484206356842,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 50
+      },
+      "cpu_pct": 128.9646907490819,
+      "peak_rss": 325672960,
+      "connections": 2,
+      "body_bytes_max": 318,
+      "p50": 100.09150003315881,
+      "p95": 302.9009999590926,
+      "p99": 360.564400034491
+    },
+    {
+      "users": 25,
+      "route": "dashboard",
+      "requests": 50,
+      "seconds": 0.2830740000354126,
+      "rps": 176.63225868057467,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 50
+      },
+      "cpu_pct": 126.95443592666304,
+      "peak_rss": 325672960,
+      "connections": 4,
+      "body_bytes_max": 0,
+      "p50": 88.76389998476952,
+      "p95": 220.0831999653019,
+      "p99": 239.29990001488477
+    },
+    {
+      "users": 50,
+      "route": "health",
+      "requests": 100,
+      "seconds": 0.35979100002441555,
+      "rps": 277.93913686894325,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 100
+      },
+      "cpu_pct": 99.88437731227648,
+      "peak_rss": 325672960,
+      "connections": 0,
+      "body_bytes_max": 0,
+      "p50": 92.82299998449162,
+      "p95": 284.0472999960184,
+      "p99": 323.1851000455208
+    },
+    {
+      "users": 50,
+      "route": "products",
+      "requests": 100,
+      "seconds": 0.7536266999668442,
+      "rps": 132.69168940590814,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 100
+      },
+      "cpu_pct": 120.25184352410425,
+      "peak_rss": 325681152,
+      "connections": 2,
+      "body_bytes_max": 0,
+      "p50": 180.01290003303438,
+      "p95": 656.0849999659695,
+      "p99": 697.9889999493025
+    },
+    {
+      "users": 50,
+      "route": "cached",
+      "requests": 100,
+      "seconds": 0.6572688000160269,
+      "rps": 152.14475416688208,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 100
+      },
+      "cpu_pct": 116.4858274090191,
+      "peak_rss": 325681152,
+      "connections": 2,
+      "body_bytes_max": 126,
+      "p50": 192.79709999682382,
+      "p95": 510.3444000124,
+      "p99": 622.964000038337
+    },
+    {
+      "users": 50,
+      "route": "uncached",
+      "requests": 100,
+      "seconds": 1.0743658000137657,
+      "rps": 93.07816760242993,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 100
+      },
+      "cpu_pct": 122.16509497818929,
+      "peak_rss": 325791744,
+      "connections": 3,
+      "body_bytes_max": 126,
+      "p50": 247.34709999756888,
+      "p95": 934.6121999551542,
+      "p99": 1043.912300025113
+    },
+    {
+      "users": 50,
+      "route": "submit",
+      "requests": 100,
+      "seconds": 1.0809180000214837,
+      "rps": 92.51395572838315,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "202": 100
+      },
+      "cpu_pct": 128.6522196847828,
+      "peak_rss": 329371648,
+      "connections": 8,
+      "body_bytes_max": 80,
+      "p50": 307.54730000626296,
+      "p95": 813.6847999994643,
+      "p99": 867.2731000115164
+    },
+    {
+      "users": 50,
+      "route": "inventory",
+      "requests": 100,
+      "seconds": 0.8933441999834031,
+      "rps": 111.93893686426557,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 100
+      },
+      "cpu_pct": 122.43321219529048,
+      "peak_rss": 329371648,
+      "connections": 2,
+      "body_bytes_max": 318,
+      "p50": 198.72449996182695,
+      "p95": 638.291500043124,
+      "p99": 817.0903000282124
+    },
+    {
+      "users": 50,
+      "route": "dashboard",
+      "requests": 100,
+      "seconds": 0.8042040000436828,
+      "rps": 124.34655882657658,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 100
+      },
+      "cpu_pct": 112.68906893658503,
+      "peak_rss": 329371648,
+      "connections": 4,
+      "body_bytes_max": 0,
+      "p50": 237.25939996074885,
+      "p95": 693.2228999794461,
+      "p99": 756.3854000181891
+    },
+    {
+      "users": 100,
+      "route": "health",
+      "requests": 200,
+      "seconds": 0.6513625999796204,
+      "rps": 307.0486392775046,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 200
+      },
+      "cpu_pct": 100.7503347629312,
+      "peak_rss": 329375744,
+      "connections": 0,
+      "body_bytes_max": 0,
+      "p50": 152.97100000316277,
+      "p95": 557.9345999867655,
+      "p99": 606.3695999910124
+    },
+    {
+      "users": 100,
+      "route": "products",
+      "requests": 200,
+      "seconds": 1.509424999996554,
+      "rps": 132.50078672372365,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 200
+      },
+      "cpu_pct": 122.14916276093275,
+      "peak_rss": 329383936,
+      "connections": 4,
+      "body_bytes_max": 0,
+      "p50": 341.02390002226457,
+      "p95": 1222.6450000307523,
+      "p99": 1418.483900022693
+    },
+    {
+      "users": 100,
+      "route": "cached",
+      "requests": 200,
+      "seconds": 1.9036730999941938,
+      "rps": 105.06005469143311,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 200
+      },
+      "cpu_pct": 123.9380332688,
+      "peak_rss": 329379840,
+      "connections": 3,
+      "body_bytes_max": 126,
+      "p50": 425.9827999630943,
+      "p95": 1636.4240999682806,
+      "p99": 1779.4301999965683
+    },
+    {
+      "users": 100,
+      "route": "uncached",
+      "requests": 200,
+      "seconds": 2.7116907000308856,
+      "rps": 73.7547243119291,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 200
+      },
+      "cpu_pct": 115.81796552107616,
+      "peak_rss": 335101952,
+      "connections": 8,
+      "body_bytes_max": 126,
+      "p50": 713.589699997101,
+      "p95": 2231.394900009036,
+      "p99": 2389.3983000307344
+    },
+    {
+      "users": 100,
+      "route": "submit",
+      "requests": 200,
+      "seconds": 2.4874226999818347,
+      "rps": 80.40450865124797,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "202": 200
+      },
+      "cpu_pct": 140.70789013968394,
+      "peak_rss": 335196160,
+      "connections": 11,
+      "body_bytes_max": 81,
+      "p50": 632.3882000287995,
+      "p95": 1956.0276999836788,
+      "p99": 2118.2776000350714
+    },
+    {
+      "users": 100,
+      "route": "inventory",
+      "requests": 200,
+      "seconds": 2.1646634999779053,
+      "rps": 92.39311329545743,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 200
+      },
+      "cpu_pct": 112.60410682883874,
+      "peak_rss": 335200256,
+      "connections": 2,
+      "body_bytes_max": 318,
+      "p50": 487.9166999598965,
+      "p95": 1872.1256999997422,
+      "p99": 2047.2432000096887
+    },
+    {
+      "users": 100,
+      "route": "dashboard",
+      "requests": 200,
+      "seconds": 1.584958599996753,
+      "rps": 126.18626126916483,
+      "errors": 0,
+      "error_pct": 0.0,
+      "status": {
+        "200": 200
+      },
+      "cpu_pct": 129.1437517676609,
+      "peak_rss": 329244672,
+      "connections": 4,
+      "body_bytes_max": 0,
+      "p50": 398.0267000151798,
+      "p95": 1277.040000015404,
+      "p99": 1495.641399989836
+    }
+  ]
+}
