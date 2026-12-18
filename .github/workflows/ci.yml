@@ -25,7 +25,7 @@ jobs:
         with:
           version: "0.10.8"
           python-version: "3.12"
-      - run: uv sync --frozen --all-groups
+      - run: uv sync --frozen
       - run: uv run --frozen ruff check .
       - run: uv run --frozen ruff format --check .
       - run: uv run --frozen mypy
@@ -86,14 +86,14 @@ jobs:
         with:
           version: "0.10.8"
           python-version: "3.12"
-      - run: uv sync --frozen --all-groups
+      - run: uv sync --frozen
       - name: Database upgrade, rollback and fresh upgrade
         run: uv run --frozen pytest -q tests/test_phase14.py::test_upgrade tests/test_backend_deployments.py::test_a_new_database_upgrades_to_head
       - name: Synthetic ingestion, feature generation, training and artifact integrity
         run: |
           uv run --frozen python -m scripts.profile_phase14
           uv run --frozen pytest -q tests/test_phase12.py::test_checksum_rejects_changes tests/test_phase15.py
-          uv run --frozen python scripts/check_phase11_fixture.py
+          uv run --frozen --group data-tools python scripts/check_phase11_fixture.py
 
   capacity:
     runs-on: ubuntu-24.04
@@ -108,7 +108,7 @@ jobs:
         with:
           version: "0.10.8"
           python-version: "3.12"
-      - run: uv sync --frozen --all-groups
+      - run: uv sync --frozen
       - run: uv run --frozen python -m scripts.load_phase14 capacity.json --accounts 10 --groups 10 --rounds 20
       - run: uv run --frozen python scripts/check_phase14.py --require-ten capacity.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -143,8 +143,15 @@ jobs:
         working-directory: apps/web
       - if: always()
         run: |
-          uv sync --frozen --all-groups
+          uv sync --frozen
           uvx pip-audit==2.10.1 --path .venv/lib/python3.12/site-packages --progress-spinner off --format json --output pip-audit.json
+      - name: Audit isolated DVC dependencies
+        if: always()
+        env:
+          UV_PROJECT_ENVIRONMENT: .venv-data-tools
+        run: |
+          uv sync --frozen --only-group data-tools
+          uvx pip-audit==2.10.1 --path .venv-data-tools/lib/python3.12/site-packages --progress-spinner off --format json --output data-tools-audit.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
@@ -152,4 +159,5 @@ jobs:
           path: |
             npm-audit.json
             pip-audit.json
+            data-tools-audit.json
           retention-days: 7

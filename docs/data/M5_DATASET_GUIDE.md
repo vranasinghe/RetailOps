@@ -39,4 +39,4 @@ The Phase 11 wrapper checks the original sales and price files in chunks, ranks 
 
 Even smoke scans all original files. The existing downstream transform materializes selected long rows. Full evaluation expands to 59,181,090 observations before feature replication. Measure peak memory and free space before scaling. No full-scale feasibility claim.
 
-For a disposable, synthetic integration test only run `python scripts/check_phase11_fixture.py`. It creates an isolated temporary DVC project and discards outputs. It provides no proof of rights, real accuracy or real-data availability.
+For a disposable, synthetic integration test only run `uv run --group data-tools python scripts/check_phase11_fixture.py`. It creates an isolated temporary DVC project and discards outputs. It provides no proof of rights, real accuracy or real-data availability.

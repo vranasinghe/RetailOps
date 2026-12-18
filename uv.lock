@@ -1070,19 +1070,20 @@ wheels = [
 
 [[package]]
 name = "fastapi"
-version = "0.150.0"
+version = "0.165.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "annotated-doc" },
+    { name = "anyio" },
     { name = "opentelemetry-api" },
     { name = "pydantic" },
     { name = "starlette" },
     { name = "typing-extensions" },
     { name = "typing-inspection" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/35/ae/3c8fe5ea133a13dbdb0c84e586087aa811f311cb11b00efdb11c364793e6/fastapi-0.150.0.tar.gz", hash = "sha256:97583806e6de1b6fc299866bdb88730fa311ff640829af876c9e847f4c3a3b29", size = 483799, upload-time = "2026-10-19T22:39:44.108Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a4/c9/de721ad29209ed50c8a364d119462c02ff49e53c9116f31586f2b8443766/fastapi-0.165.2.tar.gz", hash = "sha256:ffafd88c235d7b710f37f4192ad1cb66ec893ca58dc4af7df7d40914ea703f16", size = 558982, upload-time = "2026-12-05T12:53:15.935Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/14/41/7c472e281c147dae4f1dd4a85d9a1b7f6ce8b919e4053f14c83abb1488c7/fastapi-0.150.0-py3-none-any.whl", hash = "sha256:e566bc3f1347cfacf61f2f9ea1d7ab4576fbcff02eb9747c2807b8ced16d9e9a", size = 145281, upload-time = "2026-10-19T22:39:42.71Z" },
+    { url = "https://files.pythonhosted.org/packages/47/8b/384714796410f3b953ecd5487ba70d0df8ee5dd9021dd9165e598f962e16/fastapi-0.165.2-py3-none-any.whl", hash = "sha256:152bb705f68001b485d84082cd542b33629515ec6c17038e4bc868581de8a8c1", size = 160295, upload-time = "2026-12-05T12:53:14.663Z" },
 ]
 
 [[package]]
@@ -2552,7 +2553,7 @@ wheels = [
 
 [[package]]
 name = "prefect"
-version = "3.9.5"
+version = "3.9.8"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiosqlite" },
@@ -2584,7 +2585,6 @@ dependencies = [
     { name = "jsonpatch" },
     { name = "jsonschema" },
     { name = "opentelemetry-api" },
-    { name = "orjson" },
     { name = "packaging" },
     { name = "pathspec" },
     { name = "pendulum" },
@@ -2600,6 +2600,7 @@ dependencies = [
     { name = "pytz" },
     { name = "pyyaml" },
     { name = "readchar" },
+    { name = "redis" },
     { name = "rfc3339-validator" },
     { name = "rich" },
     { name = "ruamel-yaml" },
@@ -2613,9 +2614,9 @@ dependencies = [
     { name = "websockets" },
     { name = "whenever" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/7c/67/2dfceae804a061778ef24030d3aeeee171632194de0a07c14e453ce9e0a6/prefect-3.9.5.tar.gz", hash = "sha256:410fe6a4c9500546daf2f747796849951a965dbb931a1e08626cd725ffa0d5ab", size = 6384359, upload-time = "2026-11-24T21:48:55.456Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6e/a3/071b66237c66e21cff4c87b2901359342716116724170959b465289c9562/prefect-3.9.8.tar.gz", hash = "sha256:b54b24e12d6672e24895300f94b714bf59f11a06056e060a1eb1e9f36c35cd17", size = 6398836, upload-time = "2026-12-10T23:59:33.831Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/2c/92/089760a62f8b9ed59d2b44027abb0e25d9dbfdea79cebf85b2f7525c7e6f/prefect-3.9.5-py3-none-any.whl", hash = "sha256:0d37e981d1ab86940691840990cc68c3bd067b0da83f8c181d3545075d3c901f", size = 7037088, upload-time = "2026-11-24T21:48:52.631Z" },
+    { url = "https://files.pythonhosted.org/packages/be/5b/d8853a0528b4f200d2119f952bf77718038d5a32ceecae4e3611411e5400/prefect-3.9.8-py3-none-any.whl", hash = "sha256:c262001230a21a19879bab3e89b7afdf087b355c3d822a93e6f5d2fb723f7f68", size = 7050044, upload-time = "2026-12-10T23:59:30.734Z" },
 ]
 
 [[package]]
@@ -3252,8 +3253,10 @@ dependencies = [
 ]
 
 [package.dev-dependencies]
-dev = [
+data-tools = [
     { name = "dvc" },
+]
+dev = [
     { name = "httpx2" },
     { name = "locust" },
     { name = "matplotlib" },
@@ -3267,14 +3270,14 @@ requires-dist = [
     { name = "alembic", specifier = ">=1.20,<1.21" },
     { name = "argon2-cffi", specifier = ">=23.1,<26" },
     { name = "evidently", specifier = ">=0.7.23,<0.8" },
-    { name = "fastapi", specifier = ">=0.150,<0.151" },
+    { name = "fastapi", specifier = ">=0.165,<0.166" },
     { name = "lightgbm", specifier = ">=4.6,<5" },
     { name = "mlflow", specifier = ">=3.18.0,<3.19" },
     { name = "numpy", specifier = ">=2.2,<3" },
     { name = "optuna", specifier = ">=4.5" },
     { name = "pandas", specifier = ">=2.2,<4" },
     { name = "pandera", specifier = ">=0.36,<0.37" },
-    { name = "prefect", specifier = "==3.9.5" },
+    { name = "prefect", specifier = "==3.9.8" },
     { name = "prometheus-client", specifier = ">=0.21,<0.25" },
     { name = "psutil", specifier = ">=6,<8" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.9,<4" },
@@ -3289,8 +3292,8 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
+data-tools = [{ name = "dvc", specifier = ">=3.67,<4" }]
 dev = [
-    { name = "dvc", specifier = ">=3.67,<4" },
     { name = "httpx2", specifier = ">=2" },
     { name = "locust", specifier = ">=2.47.0" },
     { name = "matplotlib", specifier = ">=3.10,<4" },
