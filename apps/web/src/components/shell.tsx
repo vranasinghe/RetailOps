@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   Activity,
   Boxes,
+  ChartNoAxesCombined,
   ChartLine,
   Database,
   FlaskConical,
@@ -29,6 +30,7 @@ const NAV = [
   { href: "/", label: "Overview", icon: LayoutDashboard },
   { href: "/forecasts", label: "Demand Forecasts", icon: ChartLine },
   { href: "/inventory", label: "Inventory Intelligence", icon: Boxes },
+  { href: "/impact", label: "Business Impact", icon: ChartNoAxesCombined },
   { href: "/data", label: "Data Management", icon: Database },
   { href: "/pipelines", label: "ML Pipelines", icon: Workflow },
   { href: "/experiments", label: "Experiments", icon: FlaskConical },

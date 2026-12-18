@@ -1,6 +1,6 @@
-# Phase 17 · Production MLOps and observability
+# Phase 17 Â· Production MLOps and observability
 
-Branch codex/phase-17-observability · implementation 72355886f20463b1c4041dafa7f0e41aa36bbfa5 · base 2f7c5b0
+Branch codex/phase-17-observability Â· implementation 72355886f20463b1c4041dafa7f0e41aa36bbfa5 Â· base 2f7c5b0
 
 **Local synthetic acceptance 9/9 (100/100 checklist only). Production release blocked.** Objective was to observe the existing Prefect and MLflow lifecycle, guard promotion, recover from failures and distinguish drift from measured degradation.
 
