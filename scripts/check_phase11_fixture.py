@@ -1,11 +1,9 @@
-"""Run a disposable synthetic M5-shaped DVC integration test. Never use local data."""
+"""Run a disposable synthetic M5-shaped replay. Never use local data."""
 
 from __future__ import annotations
 
 import json
-import os
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -16,14 +14,12 @@ def main() -> None:
     sys.path.insert(0, str(repo))
     import pandas as pd
     import yaml
+    from scripts.run_phase11 import run
     from tests.test_m5_ingestion import ACCEPTED_ON, write_m5_shaped
 
-    env = dict(os.environ)
-    env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env["PATH"]
-    env["DVC_NO_ANALYTICS"] = "1"
     with TemporaryDirectory(prefix="synthetic-phase11-") as tmp:
         root = Path(tmp)
-        for path in ["params.yaml", "uv.lock", "configs/models/phase03.yaml", "phase11/dvc.yaml"]:
+        for path in ["params.yaml", "uv.lock", "configs/models/phase03.yaml"]:
             (root / path).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(repo / path, root / path)
         shutil.copytree(repo / "ml", root / "ml", ignore=shutil.ignore_patterns("__pycache__"))
@@ -45,29 +41,27 @@ def main() -> None:
             ),
             encoding="utf-8",
         )
-        for args in (
-            ["init", "--no-scm"],
-            ["repro", "phase11/dvc.yaml"],
-            ["repro", "phase11/dvc.yaml"],
-        ):
-            result = subprocess.run(
-                [sys.executable, "-m", "dvc", *args],
-                cwd=root,
-                env=env,
-                text=True,
-                capture_output=True,
-                timeout=600,
-                check=False,
-            )
-            if result.returncode:
-                raise RuntimeError((result.stdout + result.stderr)[-1800:])
-            print("Synthetic fixture:", *args, "exit", result.returncode)
+        replay = root / "replay"
+        replay.mkdir()
+        for name in ("params.yaml", "uv.lock"):
+            shutil.copyfile(root / name, replay / name)
+        for name in ("configs", "ml", "data"):
+            shutil.copytree(root / name, replay / name)
+        run(root)
+        run(replay)
         out = root / "data/m5/phase11"
         report = json.loads((out / "validation.json").read_text(encoding="utf-8"))
         metrics = json.loads((out / "model/metrics.json").read_text(encoding="utf-8"))
         assert report["extract"]["source"].startswith("synthetic:")
         assert report["extract"]["dataset_version"] == metrics["dataset"]["dataset_version"]
-        assert len(pd.read_parquet(out / "model/holdout_predictions.parquet")) == 90
+        repeated = replay / "data/m5/phase11"
+        repeated_report = json.loads((repeated / "validation.json").read_text(encoding="utf-8"))
+        assert repeated_report["extract"]["dataset_version"] == report["extract"]["dataset_version"]
+        assert repeated_report["original_sha256"] == report["original_sha256"]
+        path = "model/holdout_predictions.parquet"
+        predictions = pd.read_parquet(out / path)
+        assert len(predictions) == 90
+        pd.testing.assert_frame_equal(predictions, pd.read_parquet(repeated / path))
         print("Synthetic only: matched dataset version and 90 holdout predictions.")
 
 

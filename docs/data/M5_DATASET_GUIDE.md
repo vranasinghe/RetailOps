@@ -11,20 +11,17 @@ Keep the files on private storage. The current workspace is under OneDrive. Conf
 3. Run from the project root in PowerShell with Python 3.12 and the locked environment. Ensure this checkout includes the Phase 02 hardening changes, including ml/ingestion/access.py, locks.py, read_attestation_file and the source-pinning forecast CLI.
 
 ```powershell
-uv sync --locked --all-groups
-. .\.venv\Scripts\Activate.ps1
-python -m ml.ingestion.phase11
-dvc repro phase11/dvc.yaml:prepare_panel
+uv sync --frozen --no-dev
+uv run --frozen --no-dev python -m ml.ingestion.phase11
 ```
 
 Inspect data/m5/phase11/validation.json before training. Verify original hashes against the authorized download, source series (30,490 expected for original M5), panel_profile, counts, dates, quarantine status and provenance. A matching shape cannot establish authenticity. Stop on any discrepancy. Reserve the locked targets until the evaluation protocol is fixed. Then run:
 
 ```powershell
-dvc repro phase11/dvc.yaml
-dvc repro phase11/dvc.yaml
+uv run --frozen --no-dev python -m scripts.run_phase11
 ```
 
-Check model/metrics.json and holdout_predictions.parquet against training.json and validation.json under the same private root. Compare hashes, selected version, counts and metrics between runs. Record whether stages reran or were skipped. Use a separate private working copy for a clean rebuild or a different experiment because the current report and model filenames are reused. Do not reuse old outputs after a failed run. No alias changes or uploads are required.
+Check model/metrics.json and holdout_predictions.parquet against training.json and validation.json under the same private root. Compare hashes, selected version, counts and metrics between runs. The runner executes preparation and evaluation on every invocation. Compare independent builds in fresh private directories for reproducibility. Use a separate private working copy for a clean rebuild or a different experiment because the current report and model filenames are reused. Do not reuse old outputs after a failed run. No alias changes or uploads are required.
 
 ## Profiles and costs
 
@@ -39,4 +36,4 @@ The Phase 11 wrapper checks the original sales and price files in chunks, ranks 
 
 Even smoke scans all original files. The existing downstream transform materializes selected long rows. Full evaluation expands to 59,181,090 observations before feature replication. Measure peak memory and free space before scaling. No full-scale feasibility claim.
 
-For a disposable, synthetic integration test only run `uv run --group data-tools python scripts/check_phase11_fixture.py`. It creates an isolated temporary DVC project and discards outputs. It provides no proof of rights, real accuracy or real-data availability.
+For synthetic verification run `uv run --frozen python scripts/check_phase11_fixture.py`. It builds the fixture twice in separate temporary directories, compares source hashes, dataset versions and holdout predictions, then discards the outputs. The retained DVC YAML files describe the historical workflows. DVC is no longer installed by the project. It provides no proof of rights, real accuracy or real-data availability.

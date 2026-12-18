@@ -15,5 +15,5 @@ test ! -e data/raw/m5
 mkdir -p data/raw
 cp -R /private/m5 data/raw/m5
 cp /private/m5.local.yaml configs/m5.local.yaml
-uv sync --offline --frozen --all-groups
-uv run --offline --frozen dvc repro phase11/dvc.yaml
+uv sync --offline --frozen --no-dev
+uv run --offline --frozen --no-dev python -m scripts.run_phase11
