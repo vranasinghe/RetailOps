@@ -12,6 +12,11 @@ htmlcov/
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+real_m5/
+/configs/m5.local.yaml
+/data/m5/
 
 # Dataset and model artifacts
 data/raw/*
