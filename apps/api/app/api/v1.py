@@ -292,7 +292,7 @@ def list_pipeline_runs(
                 "pipeline_run_id": None if run is None else run.id,
                 "run_status": None if run is None else run.status,
                 "prefect_flow_run_id": None if run is None else run.prefect_flow_run_id,
-                "failure_reason": None if run is None else run.failure_reason,
+                "failure_reason": "pipeline failed" if run and run.failure_reason else None,
             }
         )
     return _page(int(total), limit, offset, items)
@@ -880,6 +880,8 @@ def request_deployment(
     db: Db,
     user: Annotated[UserRow, Depends(require_roles(*PIPELINE_ROLES))],
 ) -> dict[str, str]:
+    if body.model_name != _settings(request).registered_model:
+        raise _error(422, "unknown_model", "use the configured registry model")
     row = DeploymentRow(
         id=uuid4().hex,
         model_name=body.model_name,
@@ -918,7 +920,9 @@ def activate_deployment(
             status_code=404, detail={"code": "not_found", "detail": "deployment not found"}
         )
     controller = DeploymentController(request.app.state.registry, request.app.state.champion_cache)
-    force = request.headers.get("x-force-health-failure") == "1"
+    if row.status != "requested" or row.model_name != _settings(request).registered_model:
+        raise _error(409, "invalid_deployment", "pending configured model required")
+    force = not _settings(request).secure and request.headers.get("x-force-health-failure") == "1"
     try:
         previous = controller.activate(row.model_name, row.version, force_fail=force)
         row.previous_champion = previous or None
@@ -926,10 +930,10 @@ def activate_deployment(
         row.health_detail = "health check passed"
         row.decided_by = user.username
         outcome = "active"
-    except Exception as exc:
+    except Exception:
         row.previous_champion = request.app.state.registry.champion_version(row.model_name)
         row.status = "failed"
-        row.health_detail = str(exc)
+        row.health_detail = "model health check failed"
         row.decided_by = user.username
         outcome = "failed"
     audit(
@@ -962,6 +966,8 @@ def rollback_deployment(
     if original is None:
         raise _error(404, "not_found", "deployment not found")
     registry = request.app.state.registry
+    if original.model_name != _settings(request).registered_model:
+        raise _error(409, "invalid_deployment", "configured model required")
     current = registry.champion_version(original.model_name)
     if current == body.version:
         raise _error(409, "already_champion", f"version {body.version} is already the champion")
@@ -983,7 +989,7 @@ def rollback_deployment(
         controller.rollback(original.model_name, body.version)
     except Exception as exc:
         row.status = "failed"
-        row.health_detail = str(exc)
+        row.health_detail = "model health check failed"
         db.add(row)
         audit(
             db,
@@ -994,9 +1000,7 @@ def rollback_deployment(
             outcome="failed",
         )
         db.commit()
-        raise _error(
-            409, "rollback_failed", f"champion unchanged; health check failed: {exc}"
-        ) from exc
+        raise _error(409, "rollback_failed", "model health check failed") from exc
     row.status = "rolled_back"
     row.health_detail = "health check passed"
     if original.status == "active":

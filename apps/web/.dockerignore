@@ -5,3 +5,14 @@ playwright-report
 blob-report
 e2e
 *.md
+**/.env*
+**/*.pem
+**/*.key
+**/.npmrc
+**/*.sqlite*
+**/real_m5
+**/*.parquet
+**/*.csv
+**/m5.local.yaml
+**/.aws
+**/.dvc

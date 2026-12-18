@@ -13,3 +13,14 @@ docs
 !README.md
 !pyproject.toml
 !uv.lock
+**/.env*
+**/*.pem
+**/*.key
+**/.npmrc
+**/*.sqlite*
+**/real_m5
+**/*.parquet
+**/*.csv
+**/m5.local.yaml
+**/.aws
+**/.dvc

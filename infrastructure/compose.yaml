@@ -65,7 +65,8 @@ services:
     image: retailops-api:local
     profiles: ["core"]
     environment:
-      RETAILOPS_ENVIRONMENT: local
+      RETAILOPS_ENVIRONMENT: ${RETAILOPS_ENVIRONMENT:-local}
+      RETAILOPS_ALLOWED_ORIGINS: ${RETAILOPS_ALLOWED_ORIGINS:-[]}
       RETAILOPS_APP_DATABASE_URL: postgresql+psycopg://retailops:${RETAILOPS_POSTGRES_PASSWORD}@postgres:5432/retailops
       RETAILOPS_DATABASE_URL: postgresql://retailops:${RETAILOPS_POSTGRES_PASSWORD}@postgres:5432/retailops
       RETAILOPS_MLFLOW_TRACKING_URI: ${RETAILOPS_MLFLOW_TRACKING_URI:-}

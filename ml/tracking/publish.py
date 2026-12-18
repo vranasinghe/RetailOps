@@ -150,7 +150,7 @@ def publish_training(
             category_wapes=_category_wapes(validation["models"][family]),
         )
         serialization, schema_ok, latency = smoke_check(
-            recorded["model_uri"], smoke_sample(history)
+            recorded["model_uri"], smoke_sample(history), recorded["artifact_sha256"]
         )
         report = submit_candidate(
             policy=policy,

@@ -30,7 +30,7 @@ class InventoryBody(BaseModel):
     store_id: str = Field(min_length=1, max_length=64)
     on_hand: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     lead_time_days: int | None = Field(default=None, ge=0, le=365)
-    safety_stock: float | None = Field(default=None, ge=0)
+    safety_stock: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     source: str = Field(pattern="^(synthetic|recorded)$")
     as_of: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
 
@@ -43,11 +43,11 @@ class PipelineBody(BaseModel):
 
 class DeploymentBody(BaseModel):
     model_name: str = Field(default="retailops-demand", min_length=1, max_length=128)
-    version: str = Field(min_length=1, max_length=32)
+    version: str = Field(pattern=r"^[1-9][0-9]{0,31}$")
 
 
 class RollbackBody(BaseModel):
-    version: str = Field(min_length=1, max_length=32)
+    version: str = Field(pattern=r"^[1-9][0-9]{0,31}$")
 
 
 class PerformanceBody(BaseModel):

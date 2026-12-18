@@ -99,21 +99,12 @@ class MlflowRegistry:
         return self._load_version(model_name, version)
 
     def _load_version(self, model_name: str, version: str) -> Any:
-        import mlflow
-        from ml.tracking.checksum import ArtifactChecksumError, directory_sha256
+        from ml.tracking.registry import verified_version
         from mlflow.tracking import MlflowClient
 
         self._set_uri()
         client = MlflowClient(tracking_uri=self.tracking_uri)
-        current = client.get_model_version(model_name, version)
-        expected = dict(current.tags or {}).get("artifact_sha256")
-        if not expected:
-            raise ActivationError("model version has no artifact checksum")
-        local = mlflow.artifacts.download_artifacts(artifact_uri=str(current.source))
-        actual = directory_sha256(__import__("pathlib").Path(local))
-        if actual != expected:
-            raise ArtifactChecksumError(f"expected {expected} and computed {actual}")
-        return mlflow.pyfunc.load_model(str(local))
+        return verified_version(client.get_model_version(model_name, version))
 
     def _set_uri(self) -> None:
         import mlflow

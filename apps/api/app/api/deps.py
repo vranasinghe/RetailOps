@@ -91,6 +91,15 @@ def require_roles(*roles: str) -> Callable[..., UserRow]:
                     status_code=403,
                     detail={"code": "csrf_rejected", "detail": "csrf token was rejected"},
                 )
+            if (
+                request.url.path != "/api/v1/auth/logout"
+                and not request.app.state.write_limit.allow(user.id)
+            ):
+                raise HTTPException(
+                    429,
+                    detail={"code": "rate_limited", "detail": "write limit reached"},
+                    headers={"Retry-After": "60"},
+                )
         return user
 
     return dependency
