@@ -24,7 +24,7 @@ dependencies = [
     "xgboost>=3.4,<4",
     "uvicorn>=0.34,<1",
     "evidently>=0.7.23,<0.8",
-    "prometheus-client>=0.21,<0.25",
+    "prometheus-client>=0.21,<0.28",
     "psutil>=6,<8",
     "optuna>=4.5",
 ]
