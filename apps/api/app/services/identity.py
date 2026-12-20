@@ -91,7 +91,12 @@ def _issue_session(
     )
     db.commit()
     response.set_cookie(
-        COOKIE, session.id, httponly=True, samesite="lax", max_age=settings.session_hours * 3600
+        COOKIE,
+        session.id,
+        httponly=True,
+        secure=settings.secure,
+        samesite="lax",
+        max_age=settings.session_hours * 3600,
     )
     return {"username": user.username, "role": user.role, "csrf_token": session.csrf_token}
 
@@ -203,7 +208,7 @@ def logout(
         outcome="allowed",
     )
     db.commit()
-    response.delete_cookie(COOKIE)
+    response.delete_cookie(COOKIE, secure=request.app.state.settings.secure, httponly=True)
 
 
 def create_user(db: Session, username: str, password: str, role: str) -> UserRow:

@@ -391,8 +391,19 @@ def test_settings_choose_the_local_launcher(tmp_path: Path) -> None:
     assert isinstance(default.app.state.orchestration, RecordingOrchestration)  # type: ignore[attr-defined]
 
 
-def test_a_launched_validation_flow_completes(tmp_path: Path) -> None:
+def test_a_launched_validation_flow_completes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The real launcher starts `pipelines.cli` and the flow writes its run row."""
+    # Keep the child process independent of local Prefect profiles and databases.
+    monkeypatch.setenv("PREFECT_HOME", str(tmp_path / "prefect-home"))
+    monkeypatch.setenv("PREFECT_SERVER_ANALYTICS_ENABLED", "false")
+    for key in (
+        "PREFECT_API_URL",
+        "PREFECT_API_DATABASE_CONNECTION_URL",
+        "PREFECT_SERVER_DATABASE_CONNECTION_URL",
+    ):
+        monkeypatch.delenv(key, raising=False)
     data_root = tmp_path / "data"
     fixture = write_synthetic_fixture(data_root / "raw")
     report = ingest(

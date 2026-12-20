@@ -1,0 +1,25 @@
+# Enable alongside compose.yaml and --profile core with a reachable registry.
+services:
+  api:
+    environment:
+      RETAILOPS_FORECAST_WORKER: external
+  forecast-worker:
+    image: retailops-api:local
+    profiles: ["core"]
+    command: ["/opt/retailops/.venv/bin/python", "-m", "app.forecast_worker"]
+    environment:
+      RETAILOPS_APP_DATABASE_URL: postgresql+psycopg://retailops:${RETAILOPS_POSTGRES_PASSWORD}@postgres:5432/retailops
+      RETAILOPS_MLFLOW_TRACKING_URI: ${RETAILOPS_MLFLOW_TRACKING_URI:?Set the registry URI for the worker}
+      RETAILOPS_DEMO_MODE: ${RETAILOPS_DEMO_MODE:-false}
+      OMP_NUM_THREADS: "1"
+    volumes:
+      - ../data:/opt/retailops/data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks: [retailops]
+    healthcheck:
+      disable: true
+    mem_limit: 2g
+    cpus: "1.0"
+    restart: unless-stopped

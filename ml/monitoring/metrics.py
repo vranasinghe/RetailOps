@@ -7,6 +7,14 @@ import time
 import psutil
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 
+MISSING = Counter("retailops_missing_features_total", "Missing features")
+CORRECTED = Counter("retailops_negative_corrections_total", "Negative corrections")
+ACTIVE = Gauge("retailops_active_requests", "In-flight API requests")
+TIMEOUTS = Counter("retailops_timeouts_total", "HTTP timeout responses")
+INFERENCE = Histogram("retailops_inference_seconds", "Forecast batch latency")
+PREDICTIONS = Counter("retailops_predictions_total", "Generated forecast rows")
+DISK = Gauge("retailops_disk_used_ratio", "Disk usage at working directory")
+_PROCESS = psutil.Process()
 HTTP_REQUESTS = Counter(
     "retailops_http_requests_total",
     "HTTP requests by method, route template, and status class.",
@@ -51,6 +59,8 @@ def status_class(code: int) -> str:
 
 def observe_http(method: str, route: str, code: int, elapsed: float) -> None:
     """Record one request. The route argument is a template, not an item id."""
+    if code in (408, 504):
+        TIMEOUTS.inc()
     label = status_class(code)
     HTTP_REQUESTS.labels(method=method, route=route, status_class=label).inc()
     HTTP_LATENCY.labels(method=method, route=route).observe(elapsed)
@@ -58,7 +68,8 @@ def observe_http(method: str, route: str, code: int, elapsed: float) -> None:
 
 def refresh_process() -> None:
     """Sample this process. No per-request or per-product series are created."""
-    process = psutil.Process()
+    process = _PROCESS
+    DISK.set(psutil.disk_usage(".").percent / 100)
     PROCESS_CPU.set(process.cpu_percent(interval=None))
     PROCESS_MEMORY.set(float(process.memory_info().rss))
 

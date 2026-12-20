@@ -1,0 +1,49 @@
+name: isolated-staging
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stage:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    environment: staging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: read
+      attestations: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Require green main checks for this exact revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for workflow in ci.yml container.yml; do
+            test "$(gh run list --workflow "$workflow" --commit "$GITHUB_SHA" --event push --branch main --limit 1 --json conclusion --jq '.[0].conclusion')" = success
+          done
+      - name: Build and scan before running the isolated stack
+        run: |
+          docker build -f infrastructure/docker/api.Dockerfile -t retailops-api:remediation .
+          docker build -f infrastructure/docker/web.Dockerfile -t retailops-web:remediation apps/web
+          docker build -f infrastructure/docker/postgres.Dockerfile -t retailops-postgres:remediation .
+          bash scripts/ci-scanner.sh trivy
+          export MIGRATION_PASSWORD=validation APP_PASSWORD=validation SMOKE_PASSWORD=validation
+          docker compose -f infrastructure/compose.smoke.yaml config --images | sort -u > images.txt
+          test "$(wc -l < images.txt)" -eq 3
+          while read -r image; do
+            case "$image" in
+              retailops-postgres:remediation|retailops-api:remediation|retailops-web:remediation) ;;
+              *) exit 1 ;;
+            esac
+            ./trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "$image"
+            docker image inspect -f '{{.Id}}' "$image" >> staged-images.txt
+          done < images.txt
+      - name: Verify private deployment with separate migration and runtime roles
+        run: python3 scripts/smoke_staging.py
+      - uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45
+        with:
+          subject-path: staged-images.txt

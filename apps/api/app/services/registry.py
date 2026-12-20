@@ -95,22 +95,37 @@ class MlflowRegistry:
         self._set_uri()
         return load_checked(model_name, "champion")
 
+    def load_version(self, model_name: str, version: str) -> Any:
+        return self._load_version(model_name, version)
+
+    def require_candidate(self, model_name: str, version: str) -> None:
+        from ml.forecasting.contract import FEATURE_PIPELINE_VERSION
+        from mlflow.tracking import MlflowClient
+
+        client = MlflowClient(tracking_uri=self.tracking_uri)
+        candidate = client.get_model_version_by_alias(model_name, "challenger")
+        tags = candidate.tags
+        if (
+            str(candidate.version) != version
+            or tags.get("evaluation_status") != "pending_approval"
+            or tags.get("feature_pipeline_version") != FEATURE_PIPELINE_VERSION
+            or not tags.get("dataset_version")
+            or not tags.get("dataset_checksum")
+            or tags.get("evaluated_against") != (self.champion_version(model_name) or "none")
+            or tags.get("test_status") != "passed"
+            or tags.get("holdout_status") != "passed"
+            or not candidate.run_id
+            or client.get_run(candidate.run_id).info.status != "FINISHED"
+        ):
+            raise ActivationError("ineligible challenger")
+
     def _load_version(self, model_name: str, version: str) -> Any:
-        import mlflow
-        from ml.tracking.checksum import ArtifactChecksumError, directory_sha256
+        from ml.tracking.registry import verified_version
         from mlflow.tracking import MlflowClient
 
         self._set_uri()
         client = MlflowClient(tracking_uri=self.tracking_uri)
-        current = client.get_model_version(model_name, version)
-        expected = dict(current.tags or {}).get("artifact_sha256")
-        if not expected:
-            raise ActivationError("model version has no artifact checksum")
-        local = mlflow.artifacts.download_artifacts(artifact_uri=str(current.source))
-        actual = directory_sha256(__import__("pathlib").Path(local))
-        if actual != expected:
-            raise ArtifactChecksumError(f"expected {expected} and computed {actual}")
-        return mlflow.pyfunc.load_model(str(local))
+        return verified_version(client.get_model_version(model_name, version))
 
     def _set_uri(self) -> None:
         import mlflow

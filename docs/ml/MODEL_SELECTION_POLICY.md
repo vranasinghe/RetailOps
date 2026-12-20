@@ -1,0 +1,9 @@
+# Candidate selection and approval
+
+1. Pin source, data version, configuration and chronological windows. Do not proceed on incomplete history or unlabeled evaluation windows.
+2. Optimize one global LightGBM on the first two development windows by average MAE. Keep all seven baselines and the original LightGBM and XGBoost as controls. Count pruned and failed trials separately.
+3. On the following three windows compare all ten candidates by pooled daily MAE. Select an overall fallback. Select a pattern-specific winner only if the pattern appeared at two or more origins. Equal error favors the earliest candidate in MODELS, with all simple baselines first. The pattern is calculated from history at each cutoff. Sparse data may favor low forecasts under MAE. Inspect signed bias before any inventory use.
+4. Freeze decision.json before calibration. Refit chosen components on the next cutoff and estimate residual distributions. Refit at the final origin and score the frozen routing policy once per benchmark execution. Do not choose a new model from final errors.
+5. All benchmark outputs are research candidates. Approval requires real evidence, a serving-compatible schema, leakage and reliability checks, an explicit reviewer and the existing rollback process. Do not auto-register or promote a winner. No alias is written by this workflow.
+
+MLflow runs store native trees or reproducible baseline recipes, category mappings, SHA-256, fit plus predict time, dataset identity, horizon list, parameters, code revision, source hashes, dependency versions, hardware description and limitations. Native snapshots may only be loaded from trusted storage. File hashes detect changes but are not signatures. The replay helper checks the recorded cutoff and mappings. It does not replace operational model deployment.

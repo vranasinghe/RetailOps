@@ -1,29 +1,30 @@
-# Portfolio text for venuja.online
+# RetailOps AI portfolio
 
-**Status:** Prepared in this repository. Not published. The portfolio site was not modified.
+## Short description
 
-## Title
+RetailOps AI helps a retail planner compare expected demand with inventory decisions. The local demo lets a reviewer inspect forecast errors, compare stockout and holding costs, and follow an approved model through deployment and rollback. All published business results are simulations.
 
-RetailOps AI
+## Technical description
 
-## Subtitle
+Python 3.12, FastAPI and SQLAlchemy serve a Next.js console. Chronological forecasting uses shifted features, benchmarks and MLflow tracking. Prefect coordinates training and monitoring. A durable forecast queue separates request handling from batch inference. The replenishment engine evaluates feasible orders under budget, supplier and shelf-life constraints. Docker Compose supports local services, Prometheus and Grafana.
 
-End-to-End Retail Demand Forecasting & MLOps Platform
+[Architecture](diagrams/IMPLEMENTED.md) · [Case study](PORTFOLIO_CASE_STUDY.md) · [Demo](DEMO_SCRIPT.md) · [Limitations](LIMITATIONS.md)
 
-## Description
+## Resume bullets
 
-A local machine-learning platform for daily product demand and inventory decision support. It versions a synthetic retail panel, trains naive, seasonal naive, LightGBM, and XGBoost models with chronological evaluation, tracks runs in MLflow, and keeps human approval in front of the champion alias. Prefect runs the lifecycle and fails closed when a step would move that alias without the API. The console reads the live API, including drift, replay, and empty states. A read-only demonstration mode can issue a viewer session and reject changes.
+- Built an interactive sales replay for 24 synthetic product-store series with historical observations, point forecasts, empirical intervals and held-out outcomes.
+- Compared nine inventory policies in 2,376 matched synthetic runs across 11 scenarios and reported paired bootstrap intervals and adverse outcomes.
+- Reduced compressed Docker API layer bytes by 52.2% in a controlled [image comparison](milestones/PHASE_16_REPORT.md).
+- Exercised MLflow promotion and rollback through the local API, checking alias, cached model, prediction consistency and audit history in a [timed drill](milestones/PHASE_17_REPORT.md).
 
-The published holdout is the synthetic smoke dataset, not the M5 competition. Phase 03 recorded holdout WAPE 0.13295485140703583 on 15 series and three horizons. Champion version 3 is LightGBM. This description does not claim a production deployment or a business result.
+## Interview preparation
 
-## Assets in this repository
+- Why can a lower WAPE increase replenishment cost? Discuss asymmetric shortages, shelf life and lead-time risk.
+- What protects the holdout? Show split boundaries, immutable source fingerprints and future-mutation tests.
+- What does a 0.724-second rollback measure? It includes local verification on a shared artifact. It excludes cross-host propagation and rebuilding the environment.
+- Why did the baseline matter? Changing from fixed lead coverage to a probabilistic policy reduced the simulated advantage from 36.95% to 1.45%.
+- What would precede a pilot? Establish sales censoring assumptions, clear security gates, validate suppliers, rehearse isolated restores and collect prospective outcomes.
 
-| Asset | File |
-|---|---|
-| Graphic mark | `docs/portfolio/thumbnail.svg` |
-| Screenshots | `docs/portfolio/screenshots/` from the Phase 10 console on ports 3022 and 8022 |
-| Architecture | `docs/diagrams/IMPLEMENTED.md` |
-| Case study | `docs/PORTFOLIO_CASE_STUDY.md` |
-| Narration | `docs/DEMO_SCRIPT.md` |
+## Captures from Playwright
 
-Screenshots are captures of the running console or are absent. They are not concept mockups. If a capture is missing, the Phase 10 report says so.
+[Sales replay on desktop](portfolio/screenshots/replay-desktop.png) and [mobile](portfolio/screenshots/replay-mobile.png). [Policy comparison on desktop](portfolio/screenshots/impact-desktop.png) and [mobile](portfolio/screenshots/impact-mobile.png). Other unversioned screenshots in that directory are historical. No portfolio website was published.

@@ -1,0 +1,5 @@
+{$PUBLIC_HOST} {
+    @private path /metrics* /docs* /redoc* /openapi.json /api/metrics* /api/docs*
+    respond @private 404
+    reverse_proxy 127.0.0.1:3000
+}

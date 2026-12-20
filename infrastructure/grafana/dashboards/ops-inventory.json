@@ -1,0 +1,72 @@
+{
+  "uid": "ops-inventory",
+  "title": "Inventory decisions",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Recommendations",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "retailops"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "retailops_recommendations"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Approval Ratio",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "retailops"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "retailops_approval_ratio"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Below Safety Stock",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "retailops"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "retailops_below_safety_stock"
+        }
+      ]
+    }
+  ]
+}

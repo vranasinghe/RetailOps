@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from ml.monitoring.drift import column_drift
@@ -14,6 +15,23 @@ from ml.monitoring.windows import select_windows
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_POLICY = ROOT / "configs" / "monitoring" / "policy.yaml"
+
+
+def stability(reference: pd.Series, current: pd.Series) -> float | None:
+    """PSI with reference bins, missing bucket, smoothing and a small-sample guard."""
+    a, b = (pd.to_numeric(x, errors="coerce").to_numpy(dtype=float) for x in (reference, current))
+    if min(np.isfinite(x).sum() for x in (a, b)) < 30:
+        return None
+    edges = np.unique(np.quantile(a[np.isfinite(a)], np.linspace(0, 1, 11)))
+
+    def shares(x: np.ndarray) -> np.ndarray:
+        valid = x[np.isfinite(x)]
+        hist = np.bincount(np.searchsorted(edges, valid), minlength=len(edges) + 1)
+        counts = np.append(hist, len(x) - len(valid)) + 0.5
+        return counts / counts.sum()
+
+    left, right = shares(a), shares(b)
+    return float(((right - left) * np.log(right / left)).sum())
 
 
 def _with_prediction(frame: pd.DataFrame) -> pd.DataFrame:
@@ -32,7 +50,7 @@ def build_report(
 ) -> dict[str, object]:
     """Compare the current window with the previous window and keep the method and threshold."""
     chosen = policy if policy is not None else load_policy(DEFAULT_POLICY)
-    scored = _with_prediction(frame)
+    scored = frame.copy() if "prediction" in frame else _with_prediction(frame)
     pair = select_windows(scored, as_of, chosen)
     quality = data_quality(pair.current.rows, as_of=as_of)
     data = column_drift(
@@ -48,6 +66,19 @@ def build_report(
         chosen,
     )
     return {
+        "prediction_source": "supplied" if "prediction" in frame else "seasonal_naive_proxy",
+        "psi": {
+            key: stability(pair.reference.rows[col], pair.current.rows[col])
+            for key, col in (
+                ("demand", "unit_sales"),
+                ("price", "sell_price"),
+                ("prediction", "prediction"),
+            )
+            if col in scored
+        },
+        "latest_timestamp": pd.to_datetime(pair.current.rows["date"], utc=True).max().timestamp()
+        if not pair.current.rows.empty
+        else None,
         "scenario": scenario,
         "synthetic": synthetic,
         "label": f"synthetic scenario {scenario}" if synthetic else scenario,

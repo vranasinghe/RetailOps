@@ -56,6 +56,9 @@ export type ForecastPoint = {
 };
 
 export type ForecastJob = {
+  progress?: { done: number; total: number; attempts: number } | null;
+  can_cancel?: boolean;
+  has_more?: boolean;
   id: string;
   status: string;
   dataset_version: string;

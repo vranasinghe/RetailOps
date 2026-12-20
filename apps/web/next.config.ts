@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  devIndicators: process.env.RETAILOPS_CAPTURE === "1" ? false : undefined,
   allowedDevOrigins: ["127.0.0.1"],
   cacheComponents: false,
   partialPrefetching: false,

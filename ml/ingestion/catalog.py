@@ -9,8 +9,12 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Any
+
+# Seconds a connection waits for another writer before raising "database is locked".
+BUSY_TIMEOUT_SECONDS = 60.0
 
 
 @dataclass
@@ -49,6 +53,17 @@ class IngestionReport:
     training_allowed: bool
     parquet_trainable: str | None
     parquet_holdout: str | None
+    # Added in phase02.2. Reports stored before then read back with these defaults.
+    ingested_at: str | None = None
+    source_files: list[dict[str, Any]] = field(default_factory=list)
+    selection: dict[str, Any] = field(default_factory=dict)
+    transformation: dict[str, Any] = field(default_factory=dict)
+    validation_scope: dict[str, Any] = field(default_factory=dict)
+    quality_details: dict[str, Any] = field(default_factory=dict)
+    provenance: dict[str, Any] = field(default_factory=dict)
+    artifact_checksums: dict[str, str] = field(default_factory=dict)
+    parquet_future_calendar: str | None = None
+    metadata_path: str | None = None
 
 
 class DatasetCatalog:
@@ -57,20 +72,49 @@ class DatasetCatalog:
     def __init__(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         self.path = path
-        self._conn = sqlite3.connect(path)
+        self._conn = sqlite3.connect(path, timeout=BUSY_TIMEOUT_SECONDS)
         self._conn.row_factory = sqlite3.Row
-        self._conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS dataset_versions (
-                dataset_version TEXT PRIMARY KEY,
-                idempotency_key TEXT NOT NULL UNIQUE,
-                outcome TEXT NOT NULL,
-                report_json TEXT NOT NULL,
-                created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+        with self._conn:
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS dataset_versions (
+                    dataset_version TEXT PRIMARY KEY,
+                    idempotency_key TEXT NOT NULL UNIQUE,
+                    outcome TEXT NOT NULL,
+                    report_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+                )
+                """
             )
-            """
-        )
-        self._conn.commit()
+            # One row per ingestion call. A repeated call adds a run, never a version.
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS ingestion_runs (
+                    run_id TEXT PRIMARY KEY,
+                    idempotency_key TEXT NOT NULL,
+                    dataset_version TEXT NOT NULL,
+                    profile TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    stage TEXT NOT NULL,
+                    error TEXT,
+                    started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+                    finished_at TEXT
+                )
+                """
+            )
+            # Rules attestations are stored per run. They are not part of dataset identity.
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS attestations (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    dataset_version TEXT NOT NULL,
+                    run_id TEXT NOT NULL,
+                    attestation_type TEXT NOT NULL,
+                    accepted_rules_on TEXT NOT NULL,
+                    recorded_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+                )
+                """
+            )
 
     def close(self) -> None:
         self._conn.close()
@@ -142,3 +186,54 @@ class DatasetCatalog:
                 raise
             return existing
         return report
+
+    def start_run(
+        self, run_id: str, idempotency_key: str, dataset_version: str, profile: str
+    ) -> None:
+        with self._conn:
+            self._conn.execute(
+                """
+                INSERT INTO ingestion_runs (
+                    run_id, idempotency_key, dataset_version, profile, status, stage
+                )
+                VALUES (?, ?, ?, ?, 'PROCESSING', 'started')
+                """,
+                (run_id, idempotency_key, dataset_version, profile),
+            )
+
+    def update_run(self, run_id: str, *, status: str, stage: str, error: str | None = None) -> None:
+        finished = status not in {"PROCESSING", "VALIDATING", "PUBLISHING"}
+        with self._conn:
+            self._conn.execute(
+                """
+                UPDATE ingestion_runs
+                SET status = ?, stage = ?, error = ?,
+                    finished_at = CASE WHEN ? THEN strftime('%Y-%m-%dT%H:%M:%fZ', 'now') END
+                WHERE run_id = ?
+                """,
+                (status, stage, error, finished, run_id),
+            )
+
+    def runs(self) -> list[dict[str, Any]]:
+        rows = self._conn.execute(
+            "SELECT * FROM ingestion_runs ORDER BY started_at, rowid"
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+    def record_attestation(
+        self, *, dataset_version: str, run_id: str, attestation_type: str, accepted_rules_on: str
+    ) -> None:
+        with self._conn:
+            self._conn.execute(
+                """
+                INSERT INTO attestations (
+                    dataset_version, run_id, attestation_type, accepted_rules_on
+                )
+                VALUES (?, ?, ?, ?)
+                """,
+                (dataset_version, run_id, attestation_type, accepted_rules_on),
+            )
+
+    def attestations(self) -> list[dict[str, Any]]:
+        rows = self._conn.execute("SELECT * FROM attestations ORDER BY id").fetchall()
+        return [dict(row) for row in rows]

@@ -4,7 +4,7 @@ The process serves OpenAPI at `GET /openapi.json` and the interactive page at `G
 
 Health routes stay unversioned. Product routes are under `/api/v1`. Cookie mutations require the `x-csrf-token` header returned by login. The session cookie is `retailops_session`, HttpOnly, SameSite `lax`.
 
-Error bodies use `{"detail": {"code": "...", "detail": "..."}}`. List routes return `{items, total, limit, offset}`.
+Error bodies use `{"detail": {"code": "...", "detail": "..."}}`. Standard paged catalog routes return `{items, total, limit, offset}`.
 
 ## Roles
 
@@ -12,7 +12,7 @@ Error bodies use `{"detail": {"code": "...", "detail": "..."}}`. List routes ret
 |---|---|---|---|---|
 | Read forecasts, inventory, datasets, experiments, models, monitoring summary | Yes | Yes | Yes | Yes |
 | Export a forecast | Yes | Yes | Yes | No |
-| Start a pipeline or request a deployment | Yes | Yes | Yes | No |
+| Start a pipeline or request a deployment | Yes | Yes | No | No |
 | Create inventory positions | Yes | Yes | No | No |
 | Approve activation, rollback, users, audit | Yes | No | No | No |
 
@@ -76,7 +76,16 @@ Rules for a request under the local runner:
 
 `POST /api/v1/monitoring/performance/evaluate` scores the newest completed forecast job against actual sales in that job's dataset version. Rows whose target date is after the clock are counted as pending. It returns 409 `not_configured` when `RETAILOPS_MONITORING_DB` is empty, and 404 `no_forecast` when no completed job has rows.
 
-`POST /api/v1/forecasts` starts a background thread. The job row stores the dataset version, origin, horizons, and, once scoring finishes, the champion version and feature-pipeline version. Each prediction row stores the item, store, origin date, target date, horizon, prediction, model version, dataset version, and feature-pipeline version.
+## Forecast work and results
+
+`POST /api/v1/forecasts` queues a durable [batch job](../operations/FORECAST_WORKER.md). Specify dataset_version, origin (YYYY-MM-DD), and one to three horizons in days from 1 through 28. Optional stores, categories and products are lists of identifiers. Leave them empty to forecast the whole supported panel. Each filter matches any listed value and all supplied filters must match. A champion must be available at submission. The response may reuse an existing job. Inspect its status before polling.
+
+- GET `/api/v1/forecasts/{id}?limit=48&offset=0` returns progress and a page of completed rows. Default 50, maximum 200. Continue while has_more is true. Each row includes identifiers, dates, horizon, prediction and model, dataset and feature versions.
+- GET `/api/v1/forecasts/{id}/export` streams completed rows as CSV. POST `/api/v1/forecasts/{id}/cancel` stops publication for pending work owned by the caller or managed by an administrator.
+- GET `/api/v1/products?dataset_version=VERSION&limit=50&offset=0` pages through distinct item-store-category entries in trainable history. Maximum page size 100. GET `/api/v1/forecast-summary` groups job counts by status.
+- POST `/api/v1/forecast-series` accepts the same input with one store and product. Add `?refresh=true` to bypass prediction reuse. A busy worker can return 503. Use the batch route for large requests.
+
+Authenticated sessions and the existing role rules apply. Include the session CSRF header on POST. The read-only demo denies forecast writes.
 
 Activation checks the model checksum and a one-row prediction, then sets the `champion` alias. A failed check promotes the previous alias again and restores the cached model object. Header `x-force-health-failure: 1` is the test hook that forces that failure. Rollback is a separate administrator call and checks health before it promotes. A rollback is a deployment row of its own: `rollback_of` names the reversed deployment and `previous_champion` is the version it replaced. When the rollback succeeds, the reversed deployment's status changes from `active` to `superseded`; its version is kept.
 
@@ -86,4 +95,4 @@ Rollback errors:
 
 `tests/test_rollback_drill.py` runs activate and then rollback on a real MLflow registry. It reads the `champion` alias from MLflow after each step.
 
-Demo users are created only when `RETAILOPS_ADMIN_USERNAME` and `RETAILOPS_ADMIN_PASSWORD` are both set. There is no password in the repository.
+Administrator bootstrap requires both administrator settings. Demo mode independently seeds a viewer. Test credentials are disposable fixtures. See the [current contract](../API_DOCUMENTATION.md).

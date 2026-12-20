@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 
 import { api } from "@/lib/api";
@@ -33,7 +34,7 @@ export default function OverviewPage() {
     queryFn: () => api<MonitoringSummary>("/api/v1/monitoring/summary"),
   });
   const datasets = useQuery({
-    queryKey: ["datasets", 0],
+    queryKey: ["datasets", 0, 1],
     queryFn: () => api<Page<{ dataset_version: string }>>("/api/v1/datasets?limit=1&offset=0"),
   });
   const flows = useQuery({
@@ -45,8 +46,15 @@ export default function OverviewPage() {
     <>
       <PageTitle
         title="Overview"
-        detail="Each figure is the current API response. A missing report stays blank."
+        detail="Operational figures come from the API. Missing reports are shown separately."
       />
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-l-4 border-emerald-700 bg-white p-4 text-sm">
+        <div><strong>Synthetic walkthrough</strong><p className="text-slate">Inspect one forecast, then compare replenishment policies.</p></div>
+        <div className="flex gap-4 font-medium text-emerald-800">
+          <Link href="/forecasts" className="underline">Sales replay</Link>
+          <Link href="/impact" className="underline">Policy comparison</Link>
+        </div>
+      </div>
       <div className="grid gap-4 md:grid-cols-2">
         <Card title="Process">
           {live.isLoading ? <LoadingBlock label="Loading liveness" /> : null}

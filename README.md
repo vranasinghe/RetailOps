@@ -1,10 +1,12 @@
 # RetailOps AI
 
-End-to-end retail demand forecasting and inventory intelligence, built as a local MLOps system.
+Retail planners need to decide how much to order when demand and delivery dates are uncertain. RetailOps AI connects chronological demand forecasts to constrained purchase recommendations, human review and model recovery.
 
-RetailOps versions a retail panel, trains chronological forecasts, tracks experiments, and serves an approved model through a role-aware API and console. Promotion of the champion alias stays behind a human approval. A read-only demonstration can open the console without granting write access.
+**Validation maturity** | Local synthetic demonstration. No M5 benchmark, paid deployment or measured business ROI. Security findings still block release.
 
-This repository runs on a workstation. It is not a production deployment, and it has not been published to [venuja.online](https://venuja.online). The measured forecast scores use the synthetic smoke dataset `b3e3c82959344c99`. They are not M5 competition results.
+[Five-minute walkthrough](docs/DEMO_SCRIPT.md) | [Portfolio](docs/PORTFOLIO.md) | [OpenAPI](docs/API_DOCUMENTATION.md) | [Architecture](docs/diagrams/IMPLEMENTED.md) | [Evidence](docs/milestones/PHASE_19_REPORT.md)
+
+![Synthetic inventory policy comparison in the console](docs/portfolio/screenshots/impact-desktop.png)
 
 ## What it does
 
@@ -17,7 +19,18 @@ This repository runs on a workstation. It is not a production deployment, and it
 - Presents those responses in a Next.js console. Empty and error states stay empty.
 - Offers a visitor session that can read the console and cannot change records.
 
-On the synthetic smoke panel, Phase 03 recorded a holdout WAPE of 0.13295485140703583 across 15 series and three horizons. LightGBM version 3 is the champion on the tracking store used for that work. The figure and the alias are documented in the milestone reports. They are not a business result.
+## Evidence and trade-offs
+
+- The [early smoke experiment](docs/milestones/PHASE_03_REPORT.md) measured WAPE 13.30% on 15 synthetic series at three horizons. Its historical champion was LightGBM v3. A fresh installation has no guaranteed alias.
+- The separate [Phase 12 experiment](docs/reports/phase12_synthetic/metrics.json) measured WAPE 41.47% and MAE 1.736 on 672 synthetic observations. Panel difficulty and evaluation protocols differ. [Model cards](docs/MODEL_CARD.md) explain the distinction.
+- The [inventory simulation](docs/reports/BUSINESS_IMPACT_EVALUATION.md) evaluated nine policies across 2,376 paired synthetic runs. Normal demand cost fell 36.95% against the original heuristic and 1.45% against probabilistic ordering. In the surge scenario the proposed policy cost 1.98% more than probabilistic ordering. [Method and assumptions](docs/business/INVENTORY_SIMULATION_METHODOLOGY.md).
+- The [isolated recovery drill](docs/milestones/PHASE_16_REPORT.md) restored a small encrypted snapshot through prediction in 58.844 seconds. [Monitoring and release controls](docs/operations/PHASE_17.md) cover Prometheus, Grafana and MLflow rollback.
+
+## Architecture
+
+Next.js and TypeScript call FastAPI. SQLAlchemy and Alembic manage application state in SQLite or PostgreSQL. Prefect orchestrates ingestion and training, MLflow versions models and an optional worker drains durable forecast jobs. Recommendations use feasible pack search, demand and lead scenarios and dated inventory. A reviewer decides whether to accept a recommendation. The application places no supplier orders.
+
+[Sales replay screenshot](docs/portfolio/screenshots/replay-desktop.png) | [Mobile console](docs/portfolio/screenshots/replay-mobile.png) | [Engineering decisions](docs/adr/ADR-0015-portfolio-decisions.md)
 
 ## Layout
 
@@ -37,50 +50,32 @@ On the synthetic smoke panel, Phase 03 recorded a holdout WAPE of 0.132954851407
 - Node.js 24. The console on the development machine used 24.16.0. The web image pins `node:24.16.0-bookworm-slim`. ADR-0009 names 24.22.3.
 - Docker Engine with Compose v2, only when you start the containers.
 
-From the repository root:
+## Run the read-only demonstration
+
+Use a disposable checkout with Python 3.12 and Node 24. Run from the repository root in PowerShell. Choose a new database path. No download or model registration is required for the synthetic views.
 
 ```powershell
-uv sync --python 3.12 --all-groups
-Copy-Item .env.example .env
+uv sync --frozen --all-groups
+New-Item -ItemType Directory -Force data | Out-Null
+$env:RETAILOPS_APP_DATABASE_URL = "sqlite:///data/portfolio.sqlite"
+$env:RETAILOPS_DEMO_MODE = "true"
+uv run --frozen alembic -c alembic.ini upgrade head
+uv run --frozen python -m uvicorn app.main:app --app-dir apps/api --host 127.0.0.1 --port 8000
 ```
 
-Leave the password fields empty unless you are starting Compose. Do not commit `.env`.
-
-## Run the API and console
+In another terminal from the repository root run
 
 ```powershell
-uv run uvicorn app.main:app --app-dir apps/api --host 127.0.0.1 --port 8000
+Set-Location apps/web
+npm ci
+npm run dev -- --hostname 127.0.0.1
 ```
 
-- `GET http://127.0.0.1:8000/health/live` returns 200.
-- `GET http://127.0.0.1:8000/health/ready` returns 200 when `RETAILOPS_DATABASE_URL` is empty.
-- The same readiness route returns 503 when that URL is set and PostgreSQL cannot be reached. The body does not include the URL.
+Open [local login](http://127.0.0.1:3000/login) and enter the read-only demonstration. Use Sales replay and Business Impact even when the catalog and registry are empty. The API serves [interactive docs](http://127.0.0.1:8000/docs). The visitor session blocks operational writes. For operator testing use a separate DB with demo mode disabled and both administrator variables from [.env.example](.env.example) supplied securely. Keep secrets outside Git.
 
-In a second terminal:
+## Deployment and security
 
-```powershell
-cd apps/web
-npm install
-npm run dev
-```
-
-Open `http://127.0.0.1:3000/login`. The dev server proxies `/api`, `/health`, and `/pipelines` to `http://127.0.0.1:8000`. Set `RETAILOPS_API_ORIGIN` before `npm run dev` when the API uses another port.
-
-Application tables need a database URL and a migration. Both administrator variables must be set, or no administrator is created.
-
-```powershell
-$env:RETAILOPS_APP_DATABASE_URL = "sqlite:///data/app.sqlite"
-uv run alembic -c alembic.ini upgrade head
-$env:RETAILOPS_ADMIN_USERNAME = "operator"
-$env:RETAILOPS_ADMIN_PASSWORD = "<local password>"
-uv run uvicorn app.main:app --app-dir apps/api --host 127.0.0.1 --port 8000
-```
-
-## Read-only demonstration
-
-Set `RETAILOPS_DEMO_MODE=true` and `RETAILOPS_APP_DATABASE_URL` before the API starts. The process creates a user named `visitor` with the role `viewer`. The password is random, is not printed, and is not returned. The login page shows **Enter the read-only demonstration**.
-
-That session can read the console. Every other change, including an administrator write, returns `403` with code `demo_read_only`. Login, logout, and the demonstration session remain available. Leave the mode `false` on an operator workstation, and do not set an administrator password on a process you expose beyond your own machine.
+Keep services on loopback. Read the [security assessment](docs/security/SECURITY_ASSESSMENT.md), [VM plan](docs/deployment/CLOUD_DEPLOYMENT.md) and [restore runbook](docs/operations/BACKUP_AND_RESTORE.md) before changing exposure. No hosted demo is asserted.
 
 ## Containers
 
@@ -107,7 +102,7 @@ docker compose -f infrastructure/compose.yaml --profile core down
 
 That leaves the named volume `retailops_postgres-data` in place. Add `-v` only when you intend to delete that data.
 
-Optional profiles are `tracking`, `artifacts`, `orchestration`, `training`, and `monitoring`. Their variables are in [infrastructure/README.md](infrastructure/README.md). MinIO is not the MLflow artifact store. The training worker also needs the orchestration profile. The core profile is the one that has been started and then stopped. The other profiles are prepared in Compose.
+The default tracking profile uses local artifacts. The [isolated staging overlay](docs/deployment/LOCAL_DEPLOYMENT.md) uses a private object bucket. The monitoring profile adds Prometheus, Grafana and Alertmanager.
 
 ## Data, training, and the registry
 
@@ -145,7 +140,7 @@ Flow names and the closed behavior of `p09-deployment` are in [pipelines/README.
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy
-uv run pytest
+uv run --frozen pytest -m "not real_m5"
 ```
 
 In `apps/web`:
@@ -157,7 +152,7 @@ npm run test:e2e
 
 `npm run test:e2e` starts a disposable API on port 8010 and the console on port 3010. It uses an empty MLflow URI and does not move the file-backed champion.
 
-The latest recorded counts are in [the Phase 10 report](docs/milestones/PHASE_10_REPORT.md): pytest 86 passed, Vitest 9 passed, and Playwright 2 passed. The GitHub Actions runs of 2026-11-30 failed on ruff, on `tsc` before route types existed, and on the `training` Compose profile. Those causes were fixed locally on 2026-12-14. The workflows have not run on GitHub since.
+See [current verification](docs/milestones/PHASE_19_REPORT.md) and the [test matrix](docs/TESTING_STRATEGY.md). The last verified Phase 15 PR failed security checks.
 
 ## Documentation
 
@@ -177,8 +172,6 @@ The latest recorded counts are in [the Phase 10 report](docs/milestones/PHASE_10
 
 Screenshots from the running console are in [docs/portfolio/screenshots](docs/portfolio/screenshots). The graphic mark is [docs/portfolio/thumbnail.svg](docs/portfolio/thumbnail.svg).
 
-## Limitations
+## Limitations and next steps
 
-M5 files are not in this repository. Optuna was not run. The file-backed champion was not rolled back in a live drill. There is no backup job, and inference latency was not measured. The full list is in [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
-
-No license file is included.
+Validate on authorized historical inputs, calibrate uncertainty with actual outcomes, clear dependency blockers and rehearse multi-worker recovery before any pilot. See [limitations](docs/LIMITATIONS.md) and [contribution guidance](CONTRIBUTING.md). No public code license is confirmed. Dataset access and redistribution rights must be established separately.

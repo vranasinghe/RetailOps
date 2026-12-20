@@ -4,7 +4,7 @@
 
 ## Current alias
 
-On this workspace, `retailops-demand` alias `champion` is version 3, and `challenger` also points at version 3. Read it before you change anything:
+Check the configured store before any change. For secure deployments use the [current procedure](operations/PHASE_17.md). The following example assumes the local SQLite URI.
 
 ```powershell
 uv run python -c "from mlflow.tracking import MlflowClient; print(MlflowClient('sqlite:///data/mlflow/tracking.sqlite').get_model_version_by_alias('retailops-demand','champion').version)"

@@ -57,8 +57,22 @@ def numeric_feature_columns() -> list[str]:
 
 def history_features(history: pd.DataFrame) -> pd.DataFrame:
     """Features on each observed date. The rolling window ends on that date."""
+    grouped = history.groupby(["item_id", "store_id"], sort=False, observed=True)
+    # Preserve first-seen series order while doing shifts and rolling reductions
+    # in grouped pandas kernels. Small requests avoid multi-index setup costs.
+    if grouped.ngroups >= 8:
+        ordered = history.assign(_series=grouped.ngroup()).dropna(subset=["_series"])
+        ordered = ordered.sort_values(["_series", "date"], ignore_index=True)
+        group = ordered.pop("_series")
+        units = ordered["unit_sales"].astype(float).groupby(group, sort=False)
+        for lag in LAGS:
+            ordered[f"lag_{lag}"] = units.shift(lag - 1)
+        for window in ROLL_WINDOWS:
+            rolling = units.rolling(window, min_periods=window)
+            ordered[f"roll_mean_{window}"] = rolling.mean().to_numpy()
+            ordered[f"roll_std_{window}"] = rolling.std(ddof=0).to_numpy()
+        return ordered
     frames: list[pd.DataFrame] = []
-    grouped = history.groupby(["item_id", "store_id"], sort=False)
     for _, part in grouped:
         ordered = part.sort_values("date").copy()
         sales = ordered["unit_sales"].astype(float)

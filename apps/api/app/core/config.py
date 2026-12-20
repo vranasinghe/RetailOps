@@ -1,5 +1,6 @@
 """Runtime settings loaded from the environment."""
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,7 +27,15 @@ class Settings(BaseSettings):
     data_root: str = "data"
     mlflow_tracking_uri: str | None = None
     registered_model: str = "retailops-demand"
-    session_hours: int = 8
+    session_hours: int = Field(default=8, ge=1, le=24)
+    max_body_bytes: int = Field(default=1048576, ge=1024, le=8388608)
+    writes_per_minute: int = Field(default=600, ge=1, le=10000)
+    allowed_origins: list[str] = []
+
+    @property
+    def secure(self) -> bool:
+        return self.environment.lower() not in {"local", "test", "development"}
+
     login_limit: int = 5
     login_window_seconds: int = 60
     admin_username: str | None = None
@@ -34,6 +43,8 @@ class Settings(BaseSettings):
     monitoring_db: str = ""
     monitoring_policy: str = "configs/monitoring/policy.yaml"
     demo_mode: bool = False
+    forecast_worker: str = "auto"
+    forecast_warmup: bool = False
 
     def resolved_database_url(self) -> str:
         """SQLAlchemy URL. An explicit app URL wins. A PostgreSQL URL gains the psycopg driver."""

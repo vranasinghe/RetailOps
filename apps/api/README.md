@@ -12,5 +12,5 @@ Later phases add the domain modules under `app/modules/`: auth, users, datasets,
 Run from the repository root:
 
 ```powershell
-uv run uvicorn app.main:app --app-dir apps/api --host 127.0.0.1 --port 8000
+uv run python -m uvicorn app.main:app --app-dir apps/api --host 127.0.0.1 --port 8000
 ```
