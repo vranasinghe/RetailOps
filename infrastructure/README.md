@@ -18,6 +18,8 @@ Optional profiles, combined when a service needs another profile:
 | `training` | Process worker. Also pass `--profile orchestration`. The worker does not launch a training flow by itself. |
 | `monitoring` | Prometheus and Grafana. Grafana exits unless `RETAILOPS_GRAFANA_ADMIN_PASSWORD` is set. |
 
+The API image holds code only. Compose mounts `../data` into the container read-write and `../configs` read-only at `/opt/retailops`. The container therefore reads the same catalog, datasets, pipeline runs, and monitoring reports as the host. On Linux the container runs as user 10001, so `data/` must be writable by that user. `RETAILOPS_PIPELINE_RUNNER=local` lets the API start the allowed flows inside the container. The default `record` only stores requests.
+
 PostgreSQL, MinIO, MLflow, Prefect, and Prometheus have no host port. The API is `127.0.0.1:8000`, the console is `127.0.0.1:3000`, and Grafana is `127.0.0.1:13000`.
 
 `compose.tracking.yaml` and `compose.prefect.yaml` are the earlier prepared files. Phase 09 does not replace their history.

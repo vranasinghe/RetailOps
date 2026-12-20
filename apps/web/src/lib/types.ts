@@ -88,6 +88,33 @@ export type PipelineRun = {
   artifact_ref?: string | null;
 };
 
+export type PipelineRequest = {
+  id: string;
+  flow_name: string;
+  idempotency_key: string;
+  request_status: string;
+  requested_by: string;
+  created_at: string;
+  pipeline_run_id: string | null;
+  run_status: string | null;
+  prefect_flow_run_id: string | null;
+  failure_reason: string | null;
+};
+
+export type Deployment = {
+  id: string;
+  model_name: string;
+  version: string;
+  previous_champion: string | null;
+  status: string;
+  health_detail: string | null;
+  requested_by: string;
+  decided_by: string | null;
+  note: string | null;
+  rollback_of: string | null;
+  created_at: string;
+};
+
 export type MonitoringSummary = {
   status: string;
   performance: string;
