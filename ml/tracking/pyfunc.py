@@ -1,4 +1,4 @@
-"""Pyfunc wrapper for the four forecast families."""
+"""Pyfunc wrapper for every forecast family."""
 
 from __future__ import annotations
 
@@ -11,7 +11,12 @@ import mlflow.pyfunc
 import numpy as np
 import pandas as pd
 
-from ml.forecasting.baselines import seasonal_naive_predict
+from ml.forecasting.baselines import (
+    moving_average_predict,
+    seasonal_naive_predict,
+    tsb_predict,
+    weekday_mean_predict,
+)
 from ml.forecasting.contract import PREDICTION_COLUMN
 
 IDENTITY = ("item_id", "store_id", "origin_date", "target_date")
@@ -64,6 +69,17 @@ class DemandForecaster(mlflow.pyfunc.PythonModel):  # type: ignore[misc, name-de
             if self._history is not None and set(IDENTITY).issubset(frame.columns):
                 return seasonal_naive_predict(frame, self._history, self.seasonal_period)
             return frame["lag_1"].to_numpy(dtype=float)
+        if self.model_type == "moving_average":
+            return moving_average_predict(frame)
+        if self.model_type in {"weekday_mean", "tsb"}:
+            if self._history is None:
+                raise ValueError(f"{self.model_type} needs the logged history")
+            if not set(IDENTITY).issubset(frame.columns):
+                # A health check without row identity cannot name a series. NaN, not a guess.
+                return np.full(len(frame), np.nan, dtype=float)
+            if self.model_type == "weekday_mean":
+                return weekday_mean_predict(frame, self._history)
+            return tsb_predict(frame, self._history)
         if self.model_type == "lightgbm":
             if self._booster is None:
                 raise ValueError("lightgbm booster is not loaded")

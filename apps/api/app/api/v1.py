@@ -15,6 +15,7 @@ from app.api.schemas import (
     ForecastBody,
     InventoryBody,
     LoginBody,
+    PerformanceBody,
     PipelineBody,
     RollbackBody,
     UserBody,
@@ -32,6 +33,8 @@ from app.db.tables import (
 from app.services.deployments import DeploymentController
 from app.services.identity import audit, create_user, login, logout, now_text, open_demo_session
 from app.services.inventory import decide
+from app.services.performance import PerformanceRefused, evaluate_latest
+from app.services.performance import latest_report as latest_performance
 
 router = APIRouter(prefix="/api/v1")
 
@@ -497,15 +500,17 @@ def monitoring_summary(
     """Latest drift report, or an explicit statement that none has been stored."""
     del user
     latest = _latest_report(request)
+    stored = latest_performance(_settings(request))
+    performance_status = "pending" if stored is None else str(stored.get("status", "pending"))
     if latest is None:
         return {
             "status": "no_report",
-            "performance": "pending",
+            "performance": performance_status,
             "detail": "No monitoring report has been stored.",
         }
     return {
         "status": "available",
-        "performance": latest.get("performance_status", "pending"),
+        "performance": performance_status,
         "scenario": latest.get("scenario"),
         "synthetic": latest.get("synthetic"),
         "data_drift_detected": latest.get("data_drift_detected"),
@@ -540,11 +545,40 @@ def monitoring_drift(
 
 @router.get("/monitoring/performance")
 def monitoring_performance(
+    request: Request,
     user: Annotated[UserRow, Depends(require_roles(*READ_ROLES))],
 ) -> dict[str, object]:
-    """Accuracy stays pending until actual sales for the origin have been released."""
+    """The latest stored score. Pending until a forecast has been scored on released sales."""
     del user
-    return score_forecast(None, None, clock="")
+    stored = latest_performance(_settings(request))
+    if stored is None:
+        return score_forecast(None, None, clock="")
+    return stored
+
+
+@router.post("/monitoring/performance/evaluate")
+def evaluate_monitoring_performance(
+    body: PerformanceBody,
+    request: Request,
+    db: Db,
+    user: Annotated[UserRow, Depends(require_roles(*PIPELINE_ROLES))],
+) -> dict[str, object]:
+    """Score the newest completed forecast, store it, and ask for retraining when degraded."""
+    clock = None if body.clock is None else body.clock.isoformat()
+    try:
+        scored = evaluate_latest(db, _settings(request), clock)
+    except PerformanceRefused as refused:
+        raise _error(refused.status, refused.code, refused.detail) from refused
+    audit(
+        db,
+        actor=user.username,
+        action="evaluate_performance",
+        target=str(scored["report_id"]),
+        request_id=str(request.state.request_id),
+        outcome=str(scored["status"]),
+    )
+    db.commit()
+    return scored
 
 
 @router.get("/monitoring/alerts")

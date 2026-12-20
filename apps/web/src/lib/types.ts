@@ -104,6 +104,16 @@ export type PerformanceReport = {
   detail?: string;
   metrics?: Record<string, number | null>;
   wape_by_store?: Record<string, number | null>;
+  wape_by_category?: Record<string, number | null>;
+  wape_by_horizon?: Record<string, number | null>;
+  window?: { first_target: string; last_target: string };
+  clock?: string;
+  scored_rows?: number;
+  pending_rows?: number;
+  wape_threshold?: number;
+  performance_degraded?: boolean;
+  model_version?: string;
+  job_id?: string;
 };
 
 export type AuditEvent = {

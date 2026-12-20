@@ -33,7 +33,13 @@ def generate_forecast(
     if missing:
         raise ValueError("missing features: " + ",".join(missing))
     cast = {column: "float64" for column in numeric_feature_columns()}
-    predicted = model.predict(rows.astype(cast))
+    scored = rows.astype(cast)
+    # Row identity passes through the model signature for the history-based baselines.
+    scored["item_id"] = scored["item_id"].astype(str)
+    scored["store_id"] = scored["store_id"].astype(str)
+    scored["origin_date"] = pd.to_datetime(scored["origin_date"])
+    scored["target_date"] = pd.to_datetime(scored["target_date"])
+    predicted = model.predict(scored)
     frame = predicted if isinstance(predicted, pd.DataFrame) else pd.DataFrame(predicted)
     if PREDICTION_COLUMN not in frame.columns:
         raise ValueError("model output has no prediction column")
